@@ -15,8 +15,14 @@ public partial class App : Application
     {
         _window = new MainWindow();
 
-        // Start minimized to the system tray: create the window (so the
-        // tray icon and timer exist) but do not show it.
-        _window.StartHiddenToTray();
+        if (_window.StartMinimizedToTray)
+        {
+            // Create the window (so the tray icon and timer exist) but do not show it.
+            _window.StartHiddenToTray();
+        }
+        else
+        {
+            _window.Activate();
+        }
     }
 }

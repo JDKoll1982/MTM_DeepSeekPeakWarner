@@ -2,15 +2,21 @@
     x:Class="DeepSeekPeakWarner.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DeepSeekPeakWarner"
     xmlns:tb="using:H.NotifyIcon"
     Title="DeepSeek Peak Warner">
 
-    <Grid Padding="24" RowSpacing="16">
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.Resources>
+            <Style x:Key="SettingsCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="18" />
+            </Style>
+        </Grid.Resources>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -18,7 +24,8 @@
         <!-- Tray icon: visible even while the window is hidden -->
         <tb:TaskbarIcon
             x:Name="TrayIcon"
-            IconSource="ms-appx:///Assets/TrayIcon.ico"
+            Grid.RowSpan="2"
+            IconSource="ms-appx:///Assets/TrayIconOffPeak.ico"
             ToolTipText="DeepSeek Peak Warner"
             LeftClickCommand="{x:Bind ShowWindowCommand}"
             DoubleClickCommand="{x:Bind ShowWindowCommand}">
@@ -32,28 +39,149 @@
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
-        <TextBlock Grid.Row="0" Text="DeepSeek Peak Warner" FontSize="24" FontWeight="SemiBold" />
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="26,22,26,24" Spacing="16">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Width="52" Height="52" Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="DeepSeek Peak Warner" Style="{StaticResource TitleTextBlockStyle}" />
+                        <TextBlock Text="Keep long agent runs out of DeepSeek peak pricing." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
 
-        <StackPanel Grid.Row="1" Spacing="4">
-            <TextBlock x:Name="StatusText" Text="Checking..." FontSize="16" />
-            <TextBlock x:Name="DetailText" Text="" Opacity="0.7" TextWrapping="Wrap" />
-        </StackPanel>
+                <Border x:Name="StatusCard" Style="{StaticResource SettingsCardStyle}">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="StatusDot" Width="12" Height="12" CornerRadius="6" Margin="0,7,0,0" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" />
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock x:Name="StatusText" Text="Checking..." Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DetailText" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Border x:Name="StatusBadge" Grid.Column="2" CornerRadius="14" Padding="12,5" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                            <TextBlock x:Name="StatusBadgeText" Text="CHECKING" Foreground="White" FontSize="12" FontWeight="SemiBold" CharacterSpacing="80" />
+                        </Border>
+                    </Grid>
+                </Border>
 
-        <StackPanel Grid.Row="2" Spacing="4">
-            <TextBlock Text="Peak hours (double price)" FontWeight="SemiBold" />
-            <TextBlock Text="7:00-10:00 PM Sun-Thu and 12:00-4:00 AM Mon-Fri Central (CST)" Opacity="0.7" />
-            <TextBlock Text="Shifts one hour later during daylight saving. Your workday is off-peak." Opacity="0.7" />
-        </StackPanel>
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Alerts" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="Choose when warnings appear and how often they can repeat." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="WarningsToggle" Header="Warning notifications" OnContent="On" OffContent="Off" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Warn when" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <RadioButton x:Name="WarnOnlyWhenOpenRadio" GroupName="WarnMode" Content="Only while the watched process is running" />
+                            <RadioButton x:Name="WarnAlwaysRadio" GroupName="WarnMode" Content="Always during peak pricing" />
+                        </StackPanel>
+                        <TextBox x:Name="ProcessNameBox" Header="Process name to watch" PlaceholderText="Code" />
+                        <NumberBox x:Name="CooldownBox" Header="Warning cooldown (minutes)" Minimum="1" Maximum="1440" SmallChange="1" SpinButtonPlacementMode="Compact" />
+                    </StackPanel>
+                </Border>
 
-        <StackPanel Grid.Row="3" Spacing="8">
-            <ToggleSwitch x:Name="WarnToggle" Header="Warn when VS Code is open during peak" IsOn="True" />
-            <ToggleSwitch x:Name="StartupToggle" Header="Start with Windows (minimized to tray)" Toggled="OnStartupToggled" />
-        </StackPanel>
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Monitoring &amp; startup" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
+                            <TextBlock Text="Control how often the app checks and how it starts." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <NumberBox x:Name="IntervalBox" Header="Check interval (seconds)" Minimum="5" Maximum="3600" SmallChange="5" SpinButtonPlacementMode="Compact" />
+                        <ToggleSwitch x:Name="StartMinimizedToggle" Header="Start minimized to the tray" OnContent="On" OffContent="Off" />
+                        <ToggleSwitch x:Name="StartupToggle" Header="Start with Windows" OnContent="On" OffContent="Off" />
+                    </StackPanel>
+                </Border>
 
-        <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8">
-            <Button Content="Check now" Click="OnCheckNowClicked" />
-            <Button Content="Hide to tray" Click="OnHideClicked" />
-            <Button Content="Exit" Click="OnExitClicked" />
-        </StackPanel>
+                <Border Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Peak windows (UTC)" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
+                                <TextBlock Text="Hours are evaluated in UTC so daylight saving is automatic. Start is inclusive, end is exclusive." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Reset to defaults" Click="OnResetPeakWindowsClicked" VerticalAlignment="Top" />
+                        </Grid>
+                        <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="12">
+                            <TextBlock x:Name="LocalScheduleText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <ItemsControl x:Name="PeakWindowsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:PeakWindowRow">
+                                    <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="12" Margin="0,4">
+                                        <Grid RowSpacing="10">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Text="UTC window" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <ComboBox Width="104" ItemsSource="{x:Bind StartHourOptions}" SelectedIndex="{x:Bind StartHour, Mode=TwoWay}" />
+                                                        <TextBlock Text="to" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                        <ComboBox Width="104" ItemsSource="{x:Bind EndHourOptions}" SelectedIndex="{x:Bind EndHourIndex, Mode=TwoWay}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Click="OnRemovePeakWindowClicked" ToolTipService.ToolTip="Remove window" VerticalAlignment="Bottom" Padding="10,8" Background="Transparent" BorderThickness="0">
+                                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                                </Button>
+                                            </Grid>
+                                            <StackPanel Grid.Row="1" Spacing="4">
+                                                <TextBlock Text="Days (UTC)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <ToggleButton Content="Sun" IsChecked="{x:Bind Sunday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                    <ToggleButton Content="Mon" IsChecked="{x:Bind Monday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                    <ToggleButton Content="Tue" IsChecked="{x:Bind Tuesday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                    <ToggleButton Content="Wed" IsChecked="{x:Bind Wednesday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                    <ToggleButton Content="Thu" IsChecked="{x:Bind Thursday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                    <ToggleButton Content="Fri" IsChecked="{x:Bind Friday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                    <ToggleButton Content="Sat" IsChecked="{x:Bind Saturday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Add window" Click="OnAddPeakWindowClicked" />
+                        </StackPanel>
+                        <TextBlock x:Name="ValidationText" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="26,12">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="SettingsStatusText" Text="Changes apply when you save." VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Check now" Click="OnCheckNowClicked" />
+                    <Button Content="Hide to tray" Click="OnHideClicked" />
+                    <Button Content="Exit" Click="OnExitClicked" />
+                    <Button Content="Save settings" Style="{StaticResource AccentButtonStyle}" Click="OnSaveSettingsClicked" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
