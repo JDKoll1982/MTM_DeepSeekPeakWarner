@@ -18,8 +18,11 @@ English.
 ## Data Sources and Privacy
 
 - Balance uses the official endpoint `GET https://api.deepseek.com/user/balance` with your API key.
-- Model usage uses the DeepSeek platform web-session token and undocumented `/api/v0/usage/amount`
-  and `/api/v0/usage/cost` endpoints; the token may expire and can be replaced in Settings.
+- Model usage and daily spending use the DeepSeek platform web-session token and undocumented
+  `/api/v0/usage/by_api_key/amount` and `/api/v0/usage/by_api_key/cost` endpoints; the token may
+  expire and can be replaced in Settings. When platform daily costs are available they are
+  authoritative for the selected range; local balance samples are the fallback.
+- Dashboard spend today, this week, and money-left estimate use the same merged spending data.
 - The API key and session token are encrypted per Windows user with DPAPI and sent only to DeepSeek.
 - Useful links: `https://platform.deepseek.com/top_up`, `https://platform.deepseek.com/usage`, and
   `https://platform.deepseek.com/api_keys`.

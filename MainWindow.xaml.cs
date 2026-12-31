@@ -38,6 +38,10 @@ public sealed partial class MainWindow : Window
     private DateTimeOffset? _lastBalanceCheck;
     private UsageResult? _usage;
     private bool _usageLoading;
+    private int _usageRequestVersion;
+    private DateRange _usageRange;
+    private bool _usageRangeSet;
+    private Dictionary<DateTime, decimal>? _dashboardPlatformDailyCosts;
     private DateRange _selectedRange = new(RangeKind.Week, DateTime.Today.AddDays(-6), DateTime.Today);
     private double _balanceBarPercent;
     private bool _apiKeyReplaced;

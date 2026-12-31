@@ -49,21 +49,103 @@ public sealed partial class MainWindow
 
     private async Task RefreshUsageAsync()
     {
+        int requestVersion = ++_usageRequestVersion;
+        DateRange requestedRange = _selectedRange;
         string token = SecretProtector.Unprotect(_settings.SessionTokenProtected);
         if (string.IsNullOrWhiteSpace(token))
         {
             _usageLoading = false;
             _usage = new UsageResult { Status = UsageStatus.NoToken, Message = "No session token yet. Add one in Settings to see your models." };
+            _usageRange = requestedRange;
+            _usageRangeSet = true;
+            _dashboardPlatformDailyCosts = null;
             UpdateBalancePage();
+            UpdateDashboardBalance();
             return;
         }
 
         _usageLoading = true;
         UpdateBalancePage();
-        UsageResult result = await Service_DeepSeekUsage.GetUsageAsync(token);
+        UsageResult result = await Service_DeepSeekUsage.GetUsageAsync(token, requestedRange);
+        if (requestVersion != _usageRequestVersion)
+        {
+            return;
+        }
+
         _usage = result;
+        _usageRange = requestedRange;
+        _usageRangeSet = true;
         _usageLoading = false;
+
+        if (result.Status == UsageStatus.Success && result.DailyCosts is not null)
+        {
+            Dictionary<DateTime, decimal> cache = _dashboardPlatformDailyCosts ?? new Dictionary<DateTime, decimal>();
+            foreach (KeyValuePair<DateTime, decimal> day in result.DailyCosts)
+            {
+                cache[day.Key.Date] = day.Value;
+            }
+
+            _dashboardPlatformDailyCosts = cache;
+            if (!CoversDashboardWeek(requestedRange) && !HasCompleteDashboardWeek(cache))
+            {
+                IReadOnlyDictionary<DateTime, decimal>? dashboardCosts = await Service_DeepSeekUsage.GetDailyCostsAsync(token, GetLastSevenDaysRange());
+                if (requestVersion != _usageRequestVersion)
+                {
+                    return;
+                }
+
+                if (dashboardCosts is not null)
+                {
+                    foreach (KeyValuePair<DateTime, decimal> day in dashboardCosts)
+                    {
+                        cache[day.Key.Date] = day.Value;
+                    }
+                }
+                else
+                {
+                    _dashboardPlatformDailyCosts = null;
+                }
+            }
+        }
+        else
+        {
+            _dashboardPlatformDailyCosts = null;
+        }
+
         UpdateBalancePage();
+        UpdateDashboardBalance();
+    }
+
+    private IReadOnlyDictionary<DateTime, decimal>? GetDashboardPlatformCosts()
+    {
+        Dictionary<DateTime, decimal>? cache = _dashboardPlatformDailyCosts;
+        return cache is not null && HasCompleteDashboardWeek(cache) ? cache : null;
+    }
+
+    private static bool HasCompleteDashboardWeek(IReadOnlyDictionary<DateTime, decimal> dailyCosts)
+    {
+        DateTime today = DateTime.Today;
+        for (int offset = 0; offset < 7; offset++)
+        {
+            if (!dailyCosts.ContainsKey(today.AddDays(-offset)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool CoversDashboardWeek(DateRange range)
+    {
+        DateTime today = DateTime.Today;
+        return range.StartLocalDate.Date <= today.AddDays(-6) && range.EndLocalDate.Date >= today;
+    }
+
+    private static DateRange GetLastSevenDaysRange()
+    {
+        DateTime today = DateTime.Today;
+        return new DateRange(RangeKind.Week, today.AddDays(-6), today);
     }
 
     private void CheckLowBalance(BalanceSnapshot snapshot)
@@ -114,11 +196,14 @@ public sealed partial class MainWindow
         DashAlertBelowText.Text = $"Alert below {symbol}{_settings.AlertBelowUsd:0.00}";
 
         List<BalanceSample> samples = HistoryStore.LoadSamples();
-        decimal today = HistoryStore.GetSpendToday(samples);
+        IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = GetDashboardPlatformCosts();
         DateTime todayDate = DateTime.Today;
         DateTimeOffset weekStart = new(todayDate.AddDays(-6), TimeZoneInfo.Local.GetUtcOffset(todayDate.AddDays(-6)));
         DateTimeOffset weekEnd = new(todayDate.AddDays(1).AddTicks(-1), TimeZoneInfo.Local.GetUtcOffset(todayDate));
-        decimal week = HistoryStore.GetSpendBetween(samples, weekStart, weekEnd);
+        decimal today = HistoryStore.GetSpendToday(samples, platformDailyCosts);
+        decimal week = platformDailyCosts is not null
+            ? HistoryStore.GetPlatformSpendBetween(platformDailyCosts, todayDate.AddDays(-6), todayDate)
+            : HistoryStore.GetSpendBetween(samples, weekStart, weekEnd);
 
         DashSpentTodayText.Text = FormatMoney(today, symbol);
         DashSpentWeekText.Text = $"{FormatMoney(week, symbol)} this week";
@@ -129,7 +214,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        decimal averageDaily = HistoryStore.GetAverageDailySpend(samples, 7);
+        decimal averageDaily = HistoryStore.GetAverageDailySpend(samples, 7, platformDailyCosts);
         if (averageDaily <= 0 || _balance.Total <= 0)
         {
             DashMoneyLastsText.Text = "—";
@@ -184,11 +269,16 @@ public sealed partial class MainWindow
 
         List<BalanceSample> samples = HistoryStore.LoadSamples();
         DateRange actualRange = _selectedRange;
-        string rangeLabel = GetRangeTitle(actualRange, samples);
+        bool platformCostsAvailable = _usageRangeSet
+            && _usageRange == actualRange
+            && _usage?.Status == UsageStatus.Success
+            && _usage.DailyCosts is not null;
+        IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = platformCostsAvailable ? _usage!.DailyCosts : null;
+        string rangeLabel = GetRangeTitle(actualRange, samples, platformCostsAvailable);
         SpendingTitle.Text = $"Spending — {rangeLabel}";
         ModelsTitle.Text = $"Models you used — {rangeLabel}";
 
-        RenderSpendingChart(samples, actualRange);
+        RenderSpendingChart(samples, actualRange, platformDailyCosts);
         RenderRecentChanges(samples, actualRange, symbol);
         RenderModels();
     }
@@ -227,7 +317,7 @@ public sealed partial class MainWindow
         return $"{(int)span.TotalDays} d ago";
     }
 
-    private string GetRangeTitle(DateRange range, List<BalanceSample> samples)
+    private string GetRangeTitle(DateRange range, List<BalanceSample> samples, bool platformCostsAvailable = false)
     {
         if (range.Kind == RangeKind.Day)
         {
@@ -244,7 +334,7 @@ public sealed partial class MainWindow
             _ => "last 7 days",
         };
 
-        if (range.Kind == RangeKind.Custom || samples.Count == 0)
+        if (range.Kind == RangeKind.Custom || platformCostsAvailable || samples.Count == 0)
         {
             return requestedLabel;
         }
@@ -284,9 +374,9 @@ public sealed partial class MainWindow
         return $"{start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)} – {end.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
     }
 
-    private void RenderSpendingChart(List<BalanceSample> samples, DateRange range)
+    private void RenderSpendingChart(List<BalanceSample> samples, DateRange range, IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts)
     {
-        List<SpendBucket> buckets = HistoryStore.GetSpendBuckets(samples, range);
+        List<SpendBucket> buckets = HistoryStore.GetSpendBuckets(samples, range, platformDailyCosts);
         decimal total = buckets.Sum(bucket => bucket.Amount);
         SpendingTotalText.Text = $"Total: {FormatMoney(total, _balance?.Symbol ?? "$")}";
 
@@ -295,7 +385,9 @@ public sealed partial class MainWindow
         {
             SpendingChartHost.Visibility = Visibility.Collapsed;
             SpendingEmptyText.Visibility = Visibility.Visible;
-            SpendingEmptyText.Text = "No spending recorded yet. Spend data appears after a few balance checks.";
+            SpendingEmptyText.Text = platformDailyCosts is not null
+                ? "No spending in this range."
+                : "No spending recorded yet. Spend data appears after a few balance checks.";
             return;
         }
 

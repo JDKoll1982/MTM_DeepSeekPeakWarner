@@ -109,16 +109,21 @@ public static class HistoryStore
         return spend;
     }
 
-    public static decimal GetSpendToday(IReadOnlyList<BalanceSample> samples)
+    public static decimal GetSpendToday(IReadOnlyList<BalanceSample> samples, IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = null)
     {
         DateTime today = DateTime.Today;
+        if (platformDailyCosts is not null)
+        {
+            return GetPlatformSpendForDate(platformDailyCosts, today);
+        }
+
         return GetSpendBetween(
             samples,
             new DateTimeOffset(today, TimeZoneInfo.Local.GetUtcOffset(today)),
             new DateTimeOffset(today.AddDays(1).AddTicks(-1), TimeZoneInfo.Local.GetUtcOffset(today)));
     }
 
-    public static List<SpendBucket> GetSpendBuckets(IReadOnlyList<BalanceSample> samples, DateRange range)
+    public static List<SpendBucket> GetSpendBuckets(IReadOnlyList<BalanceSample> samples, DateRange range, IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = null)
     {
         DateTime start = range.StartLocalDate.Date;
         DateTime end = range.EndLocalDate.Date;
@@ -135,7 +140,9 @@ public static class HistoryStore
                 {
                     StartLocal = date,
                     Label = FormatDayLabel(date, days),
-                    Amount = GetSpendBetween(samples, dayStart, dayEnd),
+                    Amount = platformDailyCosts is not null
+                        ? GetPlatformSpendForDate(platformDailyCosts, date)
+                        : GetSpendBetween(samples, dayStart, dayEnd),
                     IsToday = date == DateTime.Today,
                 });
             }
@@ -153,12 +160,30 @@ public static class HistoryStore
             {
                 StartLocal = weekStart,
                 Label = weekStart.ToString("M/d", CultureInfo.InvariantCulture),
-                Amount = GetSpendBetween(samples, bucketStart, bucketEnd),
+                Amount = platformDailyCosts is not null
+                    ? GetPlatformSpendBetween(platformDailyCosts, weekStart, weekEnd)
+                    : GetSpendBetween(samples, bucketStart, bucketEnd),
                 IsToday = weekEnd >= DateTime.Today,
             });
         }
 
         return buckets;
+    }
+
+    public static decimal GetPlatformSpendForDate(IReadOnlyDictionary<DateTime, decimal> dailyCosts, DateTime date)
+    {
+        return dailyCosts.TryGetValue(date.Date, out decimal amount) ? amount : 0m;
+    }
+
+    public static decimal GetPlatformSpendBetween(IReadOnlyDictionary<DateTime, decimal> dailyCosts, DateTime startDate, DateTime endDate)
+    {
+        decimal spend = 0m;
+        for (DateTime date = startDate.Date; date <= endDate.Date; date = date.AddDays(1))
+        {
+            spend += GetPlatformSpendForDate(dailyCosts, date);
+        }
+
+        return spend;
     }
 
     public static List<BalanceChange> GetRecentChanges(IReadOnlyList<BalanceSample> samples, DateRange range, int max)
@@ -193,14 +218,25 @@ public static class HistoryStore
         return changes;
     }
 
-    public static decimal GetAverageDailySpend(IReadOnlyList<BalanceSample> samples, int days)
+    public static decimal GetAverageDailySpend(IReadOnlyList<BalanceSample> samples, int days, IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = null)
     {
-        if (samples.Count == 0)
+        if (days <= 0)
         {
             return 0m;
         }
 
         DateTime today = DateTime.Today;
+        if (platformDailyCosts is not null)
+        {
+            DateTime platformStart = today.AddDays(-(days - 1));
+            return GetPlatformSpendBetween(platformDailyCosts, platformStart, today) / days;
+        }
+
+        if (samples.Count == 0)
+        {
+            return 0m;
+        }
+
         DateTime earliest = samples.Min(sample => sample.Timestamp.ToLocalTime().Date);
         DateTime startDate = today.AddDays(-(days - 1));
         if (earliest > startDate)
