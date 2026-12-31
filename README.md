@@ -30,6 +30,9 @@ English.
   `/api/v0/usage/by_api_key/amount` and `/api/v0/usage/by_api_key/cost` endpoints; the token may
   expire and can be replaced in Settings. When platform daily costs are available they are
   authoritative for the selected range; local balance samples are the fallback.
+- The platform accepts at most 31 days per usage request, so longer ranges (Past 3 months, custom)
+  are fetched in sequential chunks and aggregated. Balance's Spending chart, Models card, and
+  day-grouped Recent changes all use that same platform data; ranges over 31 days chart weekly.
 - Dashboard spend today, this week, and money-left estimate use the same merged spending data. The
   peak vs off-peak spending card uses today's hourly platform buckets classified by the app's
   configured peak windows.
