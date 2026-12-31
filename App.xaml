@@ -4,6 +4,48 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#FFF7F7F8" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#FFE3E5E8" />
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FF111827" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FF6B7280" />
+                    <SolidColorBrush x:Key="TealBrush" Color="#FF0F7B6C" />
+                    <SolidColorBrush x:Key="TealSoftBrush" Color="#FFE6F4F1" />
+                    <SolidColorBrush x:Key="TealBorderBrush" Color="#FF8FD3C8" />
+                    <SolidColorBrush x:Key="RedBrush" Color="#FFD64541" />
+                    <SolidColorBrush x:Key="RedSoftBrush" Color="#FFFBEAEA" />
+                    <SolidColorBrush x:Key="OrangeBrush" Color="#FFE29A32" />
+                    <SolidColorBrush x:Key="GreyTrackBrush" Color="#FFE5E7EB" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF0F7B6C" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF0B6256" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF0B6256" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF0F7B6C" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#FF0B6256" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FF1E1E1E" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#FF181818" />
+                    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF2A2A2A" />
+                    <SolidColorBrush x:Key="CardBorderBrush" Color="#FF3D3D3D" />
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFF3F4F6" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FFA1A7B0" />
+                    <SolidColorBrush x:Key="TealBrush" Color="#FF2BB3A0" />
+                    <SolidColorBrush x:Key="TealSoftBrush" Color="#FF143B36" />
+                    <SolidColorBrush x:Key="TealBorderBrush" Color="#FF1F7A6E" />
+                    <SolidColorBrush x:Key="RedBrush" Color="#FFE55550" />
+                    <SolidColorBrush x:Key="RedSoftBrush" Color="#FF3B2222" />
+                    <SolidColorBrush x:Key="OrangeBrush" Color="#FFE9A23B" />
+                    <SolidColorBrush x:Key="GreyTrackBrush" Color="#FF444444" />
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF2BB3A0" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF239383" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF1D7B6E" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF2BB3A0" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#FF239383" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>

@@ -6,25 +6,64 @@
     xmlns:tb="using:H.NotifyIcon"
     Title="DeepSeek Peak Warner">
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="RootGrid" Background="{ThemeResource AppBackgroundBrush}">
         <Grid.Resources>
-            <Style x:Key="SettingsCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Style x:Key="CardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="12" />
-                <Setter Property="Padding" Value="16" />
+                <Setter Property="Padding" Value="20" />
+            </Style>
+            <Style x:Key="NavButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Padding" Value="12,9" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
+            </Style>
+            <Style x:Key="FooterButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="18,9" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
+            </Style>
+            <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="20,9" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="FlyoutOptionStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14,9" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
+            </Style>
+            <Style x:Key="SmallLabelStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Foreground" Value="{ThemeResource SecondaryTextBrush}" />
             </Style>
         </Grid.Resources>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="196" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
         <!-- Tray icon: visible even while the window is hidden -->
         <tb:TaskbarIcon
             x:Name="TrayIcon"
-            Grid.RowSpan="2"
+            Grid.ColumnSpan="2"
             IconSource="ms-appx:///Assets/TrayIconOffPeak.ico"
             ToolTipText="DeepSeek Peak Warner"
             LeftClickCommand="{x:Bind ShowWindowCommand}"
@@ -32,169 +71,517 @@
             <tb:TaskbarIcon.ContextFlyout>
                 <MenuFlyout>
                     <MenuFlyoutItem Text="Show" Click="OnShowClicked" />
-                    <MenuFlyoutItem Text="Check now" Click="OnCheckNowClicked" />
+                    <MenuFlyoutItem Text="Add money" Click="OnAddMoneyClicked" />
+                    <MenuFlyoutItem Text="Refresh" Click="OnTrayRefreshClicked" />
                     <MenuFlyoutSeparator />
                     <MenuFlyoutItem Text="Exit" Click="OnExitClicked" />
                 </MenuFlyout>
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
-        <ScrollViewer x:Name="SettingsScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="26,22,26,24" Spacing="16">
-                <Grid ColumnSpacing="14">
+        <Border Grid.Column="0" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,1,0">
+            <Grid Padding="12,18,12,16" RowSpacing="4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid ColumnSpacing="10" Margin="4,0,0,20">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image Width="52" Height="52" Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" />
-                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="DeepSeek Peak Warner" Style="{StaticResource TitleTextBlockStyle}" />
-                        <TextBlock Text="Keep long agent runs out of DeepSeek peak pricing." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <Image Width="38" Height="38" Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="DeepSeek" FontWeight="SemiBold" FontSize="15" Foreground="{ThemeResource PrimaryTextBrush}" />
+                        <TextBlock Text="Peak Warner" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" />
                     </StackPanel>
                 </Grid>
 
-                <Border x:Name="StatusCard" Style="{StaticResource SettingsCardStyle}">
-                    <Grid ColumnSpacing="14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Border x:Name="StatusDot" Width="12" Height="12" CornerRadius="6" Margin="0,7,0,0" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}" />
-                        <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock x:Name="StatusText" Text="Checking..." Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock x:Name="DetailText" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                <StackPanel Grid.Row="1" Spacing="2">
+                    <Button x:Name="NavDashboard" Style="{StaticResource NavButtonStyle}" Click="OnNavDashboardClicked">
+                        <TextBlock Text="Dashboard" />
+                    </Button>
+                    <Button x:Name="NavBalance" Style="{StaticResource NavButtonStyle}" Click="OnNavBalanceClicked">
+                        <TextBlock Text="Balance" />
+                    </Button>
+                    <Button x:Name="NavPricing" Style="{StaticResource NavButtonStyle}" Click="OnNavPricingClicked">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <SymbolIcon Symbol="Clock" Width="16" Height="16" />
+                            <TextBlock Text="Pricing times" />
                         </StackPanel>
-                        <Border x:Name="StatusBadge" Grid.Column="2" CornerRadius="14" Padding="12,5" VerticalAlignment="Top" Background="{ThemeResource AccentFillColorDefaultBrush}">
-                            <TextBlock x:Name="StatusBadgeText" Text="CHECKING" Foreground="White" FontSize="12" FontWeight="SemiBold" CharacterSpacing="80" />
-                        </Border>
-                    </Grid>
-                </Border>
+                    </Button>
+                </StackPanel>
 
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                <Button Grid.Row="3" x:Name="NavSettings" Style="{StaticResource NavButtonStyle}" Click="OnNavSettingsClicked">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Setting" Width="16" Height="16" />
+                        <TextBlock Text="Settings" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
 
-                    <StackPanel Spacing="16">
-                        <Border Style="{StaticResource SettingsCardStyle}">
-                            <StackPanel Spacing="12">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Alerts" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Choose when warnings appear and how often they can repeat." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <ScrollViewer x:Name="PageScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid x:Name="PageHost" Padding="28,22,28,16">
+
+                    <!-- DASHBOARD -->
+                    <Grid x:Name="DashboardPage" RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="0.9*" />
+                            <RowDefinition Height="1.1*" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="Dashboard" FontSize="27" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+
+                        <Border Grid.Row="1" Background="{ThemeResource TealSoftBrush}" BorderBrush="{ThemeResource TealBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20,16">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse Width="12" Height="12" Fill="{ThemeResource TealBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="BannerTitle" Text="Cheap pricing now" FontSize="19" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    <TextBlock x:Name="BannerSubtitle" Text="Expensive pricing starts —" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
                                 </StackPanel>
-                                <ToggleSwitch x:Name="WarningsToggle" Header="Warning notifications" OnContent="On" OffContent="Off" />
-                                <ToggleSwitch x:Name="WarnOnlyWhenOpenToggle" Header="Warn only while the watched process is running" OnContent="Only when running" OffContent="Always during peak" />
+                                <Border x:Name="BannerPill" Grid.Column="2" Background="{ThemeResource TealBrush}" CornerRadius="15" Padding="16,7" VerticalAlignment="Center">
+                                    <TextBlock x:Name="BannerPillText" Text="CHEAP" Foreground="White" FontSize="12" FontWeight="Bold" CharacterSpacing="80" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="2" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource CardStyle}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Balance" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="DashBalanceText" Grid.Row="1" Text="—" FontSize="34" FontWeight="Bold" Foreground="{ThemeResource TealBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DashAlertBelowText" Grid.Row="2" Text="Alert below $5.00" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Spent today" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="DashSpentTodayText" Grid.Row="1" Text="$0.00" FontSize="34" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DashSpentWeekText" Grid.Row="2" Text="$0.00 this week" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Money lasts" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="DashMoneyLastsText" Grid.Row="1" Text="—" FontSize="34" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="2" Text="At your current pace" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <Border Grid.Row="3" Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Today: cheap vs expensive" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+
+                                <Grid x:Name="TimelineHost" Height="20" Margin="0,22,0,0" SizeChanged="OnTimelineSizeChanged">
+                                    <Border Background="{ThemeResource GreyTrackBrush}" CornerRadius="6" />
+                                    <Canvas x:Name="TimelineCanvas" Height="20" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                                </Grid>
+                                <Canvas x:Name="TimelineLabelsCanvas" Height="18" />
+
+                                <StackPanel Orientation="Horizontal" Spacing="20" Margin="0,4,0,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Border Width="20" Height="9" CornerRadius="2" Background="{ThemeResource RedBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Expensive (2×)" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Border Width="20" Height="9" CornerRadius="2" Background="{ThemeResource GreyTrackBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Cheap" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Border Width="3" Height="15" CornerRadius="1" Background="{ThemeResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NowLegendText" Text="Now —" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,4,0,0" />
+
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="ProcessNameBox" Header="Process name to watch" PlaceholderText="Code" />
-                                    <NumberBox x:Name="CooldownBox" Grid.Column="1" Header="Warning cooldown (minutes)" Minimum="1" Maximum="1440" SmallChange="1" SpinButtonPlacementMode="Compact" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource SettingsCardStyle}">
-                            <StackPanel Spacing="12">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Monitoring &amp; startup" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-                                    <TextBlock Text="Control how often the app checks and how it starts." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                                </StackPanel>
-                                <NumberBox x:Name="IntervalBox" Header="Check interval (seconds)" Minimum="5" Maximum="3600" SmallChange="5" SpinButtonPlacementMode="Compact" />
-                                <ToggleSwitch x:Name="StartMinimizedToggle" Header="Start minimized to the tray" OnContent="On" OffContent="Off" />
-                                <ToggleSwitch x:Name="StartupToggle" Header="Start with Windows" OnContent="On" OffContent="Off" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1">
-                        <Border Style="{StaticResource SettingsCardStyle}">
-                            <StackPanel Spacing="12">
-                                <Grid ColumnSpacing="10">
-                                    <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="Peak windows (UTC)" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Text="Hours are evaluated in UTC so daylight saving is automatic. Start is inclusive, end is exclusive." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Expensive starts" Style="{StaticResource SmallLabelStyle}" />
+                                        <TextBlock x:Name="ExpensiveStartsValue" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="Reset to defaults" Click="OnResetPeakWindowsClicked" VerticalAlignment="Top" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="Cheap again" Style="{StaticResource SmallLabelStyle}" />
+                                        <TextBlock x:Name="CheapAgainValue" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="4">
+                                        <TextBlock Text="Expensive today" Style="{StaticResource SmallLabelStyle}" />
+                                        <TextBlock x:Name="ExpensiveTodayValue" Text="—" FontSize="15" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    </StackPanel>
                                 </Grid>
-                                <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="12">
-                                    <TextBlock x:Name="LocalScheduleText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- BALANCE -->
+                    <Grid x:Name="BalancePage" Visibility="Collapsed" RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Balance" FontSize="27" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                            <DropDownButton x:Name="RangeButton" Grid.Column="1" Content="Past week" Background="{ThemeResource CardBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20,9" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" VerticalAlignment="Top">
+                                <DropDownButton.Flyout>
+                                    <Flyout x:Name="RangeFlyout" Placement="BottomEdgeAlignedRight">
+                                        <StackPanel Width="330" Spacing="8">
+                                            <TextBlock Text="Pick dates" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" Margin="4,2,0,4" />
+                                            <Button x:Name="RangeDayButton" Content="Past day" Style="{StaticResource FlyoutOptionStyle}" Click="OnRangeOptionClicked" Tag="Day" />
+                                            <Button x:Name="RangeWeekButton" Content="Past week" Style="{StaticResource FlyoutOptionStyle}" Click="OnRangeOptionClicked" Tag="Week" />
+                                            <Button x:Name="RangeMonthButton" Content="Past month" Style="{StaticResource FlyoutOptionStyle}" Click="OnRangeOptionClicked" Tag="Month" />
+                                            <Button x:Name="RangeThreeMonthsButton" Content="Past 3 months" Style="{StaticResource FlyoutOptionStyle}" Click="OnRangeOptionClicked" Tag="ThreeMonths" />
+                                            <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,6,0,2" />
+                                            <TextBlock Text="Pick your own dates" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" Margin="0,2,0,2" />
+                                            <Grid ColumnSpacing="10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock Text="Start" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                                    <CalendarDatePicker x:Name="StartDatePicker" HorizontalAlignment="Stretch" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Spacing="4">
+                                                    <TextBlock Text="End" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                                    <CalendarDatePicker x:Name="EndDatePicker" HorizontalAlignment="Stretch" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <Button Content="Apply" HorizontalAlignment="Right" Style="{StaticResource PrimaryButtonStyle}" Click="OnApplyCustomRangeClicked" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </Grid>
+
+                        <Grid Grid.Row="1" ColumnSpacing="16" RowSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="Money left" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                        <TextBlock x:Name="MoneyLeftText" Text="—" FontSize="40" FontWeight="Bold" Foreground="{ThemeResource TealBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="MoneyAddedText" Text="Add your API key in Settings to see your balance." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="CheckedText" Text="" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+                                        <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,6,0,4" />
+                                        <TextBlock x:Name="TokensCheapText" Text="≈ — tokens at cheap price" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" Visibility="Collapsed" />
+                                        <TextBlock x:Name="TokensExpensiveText" Text="≈ — tokens at expensive price" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" Visibility="Collapsed" />
+                                        <Grid Margin="0,10,0,0">
+                                            <Border x:Name="BalanceBarTrack" Height="10" CornerRadius="5" Background="{ThemeResource GreyTrackBrush}" SizeChanged="OnBalanceBarSizeChanged" />
+                                            <Border x:Name="BalanceBarFill" Height="10" CornerRadius="5" Background="{ThemeResource TealBrush}" HorizontalAlignment="Left" Width="0" />
+                                        </Grid>
+                                        <TextBlock x:Name="BalanceBarCaption" Text="Compared to a $20 top-up" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="Recent changes" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    <TextBlock x:Name="RecentChangesEmptyText" Text="No balance changes recorded yet." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                    <StackPanel x:Name="RecentChangesPanel" Spacing="0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock x:Name="SpendingTitle" Text="Spending — last 7 days" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                        <TextBlock x:Name="SpendingEmptyText" Text="No spending recorded yet. Spend data appears after a few balance checks." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,20,0,20" />
+                                        <Grid x:Name="SpendingChartHost" Height="175" Margin="0,8,0,0" />
+                                        <TextBlock x:Name="SpendingTotalText" Text="Total: $0.00" FontSize="15" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" Margin="0,4,0,0" />
+                                    </StackPanel>
                                 </Border>
-                                <ItemsControl x:Name="PeakWindowsList">
+
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardStyle}">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock x:Name="ModelsTitle" Text="Models you used — last 7 days" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                        <TextBlock x:Name="ModelsStateText" Text="No session token yet. Add one in Settings to see your models." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                        <Button x:Name="ModelsOpenSettingsButton" Content="Open Settings" Style="{StaticResource FooterButtonStyle}" HorizontalAlignment="Left" Click="OnNavSettingsClicked" Visibility="Collapsed" />
+                                        <StackPanel x:Name="ModelsTablePanel" Spacing="0" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="8" Padding="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Model" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                                <TextBlock Grid.Column="1" Text="Tokens" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" Width="100" TextAlignment="Right" />
+                                                <TextBlock Grid.Column="2" Text="Cost" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" Width="84" TextAlignment="Right" />
+                                            </Grid>
+                                            <StackPanel x:Name="ModelsRowsPanel" Spacing="0" />
+                                            <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,6,0,4" />
+                                            <TextBlock x:Name="ModelsSummaryText" Text="" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                    <!-- PRICING TIMES -->
+                    <Grid x:Name="PricingPage" Visibility="Collapsed" RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Pricing times" FontSize="27" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                            <TextBlock x:Name="PricingSubtitle" Text="Cheap now · Expensive starts —" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
+                        </StackPanel>
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Expensive times (UTC)" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                <TextBlock Text="Times are in UTC, so daylight saving is handled for you." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                <Border Background="{ThemeResource AppBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                    <TextBlock x:Name="YourTimeSummary" Text="Your time: —" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                                </Border>
+                                <ItemsControl x:Name="PeakWindowsList" Margin="0,2,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="local:PeakWindowRow">
-                                            <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="8" Padding="12" Margin="0,4">
-                                                <Grid RowSpacing="10">
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-                                                    <Grid ColumnSpacing="8">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel Spacing="4">
-                                                            <TextBlock Text="UTC window" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <ComboBox Width="104" ItemsSource="{x:Bind StartHourOptions}" SelectedIndex="{x:Bind StartHour, Mode=TwoWay}" />
-                                                                <TextBlock Text="to" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                                <ComboBox Width="104" ItemsSource="{x:Bind EndHourOptions}" SelectedIndex="{x:Bind EndHourIndex, Mode=TwoWay}" />
-                                                            </StackPanel>
-                                                        </StackPanel>
-                                                        <Button Grid.Column="1" Click="OnRemovePeakWindowClicked" ToolTipService.ToolTip="Remove window" VerticalAlignment="Bottom" Padding="10,8" Background="Transparent" BorderThickness="0">
-                                                            <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                                        </Button>
-                                                    </Grid>
-                                                    <StackPanel Grid.Row="1" Spacing="4">
-                                                        <TextBlock Text="Days (UTC)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                                            <ToggleButton Content="Sun" IsChecked="{x:Bind Sunday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
-                                                            <ToggleButton Content="Mon" IsChecked="{x:Bind Monday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
-                                                            <ToggleButton Content="Tue" IsChecked="{x:Bind Tuesday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
-                                                            <ToggleButton Content="Wed" IsChecked="{x:Bind Wednesday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
-                                                            <ToggleButton Content="Thu" IsChecked="{x:Bind Thursday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
-                                                            <ToggleButton Content="Fri" IsChecked="{x:Bind Friday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
-                                                            <ToggleButton Content="Sat" IsChecked="{x:Bind Saturday, Mode=TwoWay}" MinWidth="0" Padding="8,4" />
+                                            <Border Background="{ThemeResource AppBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,6">
+                                                <Grid ColumnSpacing="24">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Spacing="6">
+                                                        <TextBlock Text="Expensive from" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <ComboBox Width="112" ItemsSource="{x:Bind StartHourOptions}" SelectedIndex="{x:Bind StartHour, Mode=TwoWay}" />
+                                                            <TextBlock Text="to" VerticalAlignment="Center" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                                            <ComboBox Width="112" ItemsSource="{x:Bind EndHourOptions}" SelectedIndex="{x:Bind EndHourIndex, Mode=TwoWay}" />
                                                         </StackPanel>
                                                     </StackPanel>
+                                                    <StackPanel Grid.Column="1" Spacing="6">
+                                                        <TextBlock Text="On these days" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <ToggleButton Content="Sun" IsChecked="{x:Bind Sunday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                            <ToggleButton Content="Mon" IsChecked="{x:Bind Monday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                            <ToggleButton Content="Tue" IsChecked="{x:Bind Tuesday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                            <ToggleButton Content="Wed" IsChecked="{x:Bind Wednesday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                            <ToggleButton Content="Thu" IsChecked="{x:Bind Thursday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                            <ToggleButton Content="Fri" IsChecked="{x:Bind Friday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                            <ToggleButton Content="Sat" IsChecked="{x:Bind Saturday, Mode=TwoWay}" MinWidth="0" Padding="10,6" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="2" Content="Remove" VerticalAlignment="Bottom" Click="OnRemovePeakWindowClicked" Padding="18,8" Background="{ThemeResource CardBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Foreground="{ThemeResource PrimaryTextBrush}" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <Button Content="Add window" Click="OnAddPeakWindowClicked" />
-                                </StackPanel>
-                                <TextBlock x:Name="ValidationText" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <TextBlock x:Name="PricingValidationText" Foreground="{ThemeResource RedBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
                             </StackPanel>
                         </Border>
+                    </Grid>
+
+                    <!-- SETTINGS -->
+                    <Grid x:Name="SettingsPage" Visibility="Collapsed" RowSpacing="16">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Settings" FontSize="27" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+
+                        <Grid Grid.Row="1" ColumnSpacing="16" RowSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="Alerts" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Show warnings" Style="{StaticResource SmallLabelStyle}" />
+                                        <ToggleSwitch x:Name="WarningsToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Only warn while this app is open" Style="{StaticResource SmallLabelStyle}" />
+                                        <ToggleSwitch x:Name="WarnOnlyToggle" OnContent="Only then" OffContent="Off" MinWidth="0" />
+                                    </StackPanel>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="App to watch" Style="{StaticResource SmallLabelStyle}" />
+                                            <TextBox x:Name="ProcessNameBox" PlaceholderText="Code" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Text="Wait between warnings (min)" Style="{StaticResource SmallLabelStyle}" />
+                                            <TextBox x:Name="CooldownBox" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="Monitoring" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    <StackPanel Spacing="4" HorizontalAlignment="Left" Width="170">
+                                        <TextBlock Text="Check pricing every (seconds)" Style="{StaticResource SmallLabelStyle}" />
+                                        <TextBox x:Name="IntervalBox" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Show money left in tray tip" Style="{StaticResource SmallLabelStyle}" />
+                                        <ToggleSwitch x:Name="ShowBalanceTrayToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                    </StackPanel>
+                                    <TextBlock Text="Tray menu: Top up · Refresh" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="Your DeepSeek account" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="API key (saved safely, encrypted)" Style="{StaticResource SmallLabelStyle}" />
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="ApiKeyBox" PlaceholderText="Paste API key" />
+                                            <Button Grid.Column="1" Content="Replace" Style="{StaticResource FooterButtonStyle}" Click="OnReplaceApiKeyClicked" />
+                                        </Grid>
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Session token for models (encrypted)" Style="{StaticResource SmallLabelStyle}" />
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="SessionTokenBox" PlaceholderText="Paste session token" />
+                                            <Button Grid.Column="1" Content="Replace" Style="{StaticResource FooterButtonStyle}" Click="OnReplaceSessionTokenClicked" />
+                                        </Grid>
+                                    </StackPanel>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Alert me below ($)" Style="{StaticResource SmallLabelStyle}" />
+                                            <TextBox x:Name="AlertBelowBox" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Text="Check money every (min)" Style="{StaticResource SmallLabelStyle}" />
+                                            <TextBox x:Name="CheckMoneyBox" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardStyle}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="Startup" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Start hidden in tray" Style="{StaticResource SmallLabelStyle}" />
+                                        <ToggleSwitch x:Name="StartMinimizedToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Start with Windows" Style="{StaticResource SmallLabelStyle}" />
+                                        <ToggleSwitch x:Name="StartupToggle" OnContent="On" OffContent="Off" MinWidth="0" />
+                                    </StackPanel>
+                                    <TextBlock Text="Settings saved in" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" Margin="0,8,0,0" />
+                                    <TextBlock Text="%LOCALAPPDATA%\DeepSeekPeakWarner\settings.json" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="SettingsStatusText" Text="" FontSize="12" Foreground="{ThemeResource TealBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                </Grid>
+            </ScrollViewer>
+
+            <Border Grid.Row="1" Background="{ThemeResource AppBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="28,12,28,14">
+                <Grid>
+                    <StackPanel x:Name="DashboardFooter" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Pricing times" Style="{StaticResource FooterButtonStyle}" Click="OnFooterPricingTimesClicked" />
+                        <Button Content="See balance" Style="{StaticResource FooterButtonStyle}" Click="OnFooterSeeBalanceClicked" />
+                        <Button Content="Add money" Style="{StaticResource PrimaryButtonStyle}" Click="OnAddMoneyClicked" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="BalanceFooter" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Visibility="Collapsed">
+                        <Button Content="Refresh" Style="{StaticResource FooterButtonStyle}" Click="OnBalanceRefreshClicked" />
+                        <Button Content="My API keys" Style="{StaticResource FooterButtonStyle}" Click="OnMyApiKeysClicked" />
+                        <Button Content="Open website usage" Style="{StaticResource FooterButtonStyle}" Click="OnOpenWebsiteUsageClicked" />
+                        <Button Content="Add money" Style="{StaticResource PrimaryButtonStyle}" Click="OnAddMoneyClicked" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="PricingFooter" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Visibility="Collapsed">
+                        <Button Content="Reset" Style="{StaticResource FooterButtonStyle}" Click="OnResetPeakWindowsClicked" />
+                        <Button Content="Add time" Style="{StaticResource FooterButtonStyle}" Click="OnAddPeakWindowClicked" />
+                        <Button Content="Save" Style="{StaticResource PrimaryButtonStyle}" Click="OnSavePricingClicked" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="SettingsFooter" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Visibility="Collapsed">
+                        <Button Content="Save" Style="{StaticResource PrimaryButtonStyle}" Click="OnSaveSettingsClicked" />
                     </StackPanel>
                 </Grid>
-            </StackPanel>
-        </ScrollViewer>
-
-        <Border Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="26,12">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SettingsStatusText" Text="Changes apply when you save." VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                    <Button Content="Check now" Click="OnCheckNowClicked" />
-                    <Button Content="Hide to tray" Click="OnHideClicked" />
-                    <Button Content="Exit" Click="OnExitClicked" />
-                    <Button Content="Save settings" Style="{StaticResource AccentButtonStyle}" Click="OnSaveSettingsClicked" />
-                </StackPanel>
-            </Grid>
-        </Border>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

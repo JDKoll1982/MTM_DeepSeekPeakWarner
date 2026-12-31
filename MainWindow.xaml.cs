@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows.Input;
 using H.NotifyIcon;
@@ -21,12 +20,26 @@ public sealed partial class MainWindow : Window
 
     private readonly ObservableCollection<PeakWindowRow> _peakWindowRows = [];
     private readonly DispatcherTimer _timer = new();
+    private readonly DispatcherTimer _moneyTimer = new();
     private readonly BitmapImage _peakTrayIcon;
     private readonly BitmapImage _offPeakTrayIcon;
     private AppSettings _settings;
     private DateTime _lastWarned = DateTime.MinValue;
+    private DateTime _lastLowBalanceWarning = DateTime.MinValue;
     private bool _exiting;
     private bool? _currentPeakState;
+    private string _currentPage = "Dashboard";
+
+    private BalanceSnapshot? _balance;
+    private BalanceStatus _balanceStatus = BalanceStatus.NoKey;
+    private string _balanceMessage = string.Empty;
+    private DateTimeOffset? _lastBalanceCheck;
+    private UsageResult? _usage;
+    private bool _usageLoading;
+    private DateRange _selectedRange = new(RangeKind.Week, DateTime.Today.AddDays(-6), DateTime.Today);
+    private double _balanceBarPercent;
+    private bool _apiKeyReplaced;
+    private bool _sessionTokenReplaced;
 
     public ICommand ShowWindowCommand { get; }
 
@@ -44,6 +57,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Closing += OnAppWindowClosing;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
+        PageScroll.SizeChanged += (_, _) => UpdatePageHostMinHeight();
+        UpdatePageHostMinHeight();
+
         _settings = AppSettings.Load();
         if (!File.Exists(AppSettings.SettingsPath))
         {
@@ -51,18 +67,25 @@ public sealed partial class MainWindow : Window
             _settings.Save();
         }
 
+        StartDatePicker.Date = new DateTimeOffset(DateTime.Today.AddDays(-6));
+        EndDatePicker.Date = new DateTimeOffset(DateTime.Today);
+
         PopulateSettingsControls();
+        UpdateRangeButtonVisuals();
+        _currentPage = "Dashboard";
+        ApplyPageVisibility();
 
         TrayIcon.Loaded += (_, _) => Check();
         _timer.Tick += (_, _) => Check();
+        _moneyTimer.Tick += async (_, _) => await RefreshBalanceAsync();
         ApplyRuntimeSettings();
+
+        _ = RefreshAllAsync();
     }
 
     /// <summary>Creates the tray icon and timer without showing the window.</summary>
     public void StartHiddenToTray()
     {
-        // Force the XAML tree (and therefore the TaskbarIcon) to load,
-        // then keep the window hidden. The tray icon stays visible.
         Activate();
         AppWindow.Hide();
     }
@@ -71,11 +94,15 @@ public sealed partial class MainWindow : Window
     {
         AppWindow.Show();
         Activate();
+        if (_currentPage == "Balance")
+        {
+            _ = RefreshBalanceAsync();
+            _ = RefreshUsageAsync();
+        }
     }
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        // Closing the window hides to tray; Exit from the tray menu quits.
         if (!_exiting)
         {
             args.Cancel = true;
@@ -89,6 +116,10 @@ public sealed partial class MainWindow : Window
         _timer.Interval = TimeSpan.FromSeconds(_settings.CheckIntervalSeconds);
         _timer.Start();
 
+        _moneyTimer.Stop();
+        _moneyTimer.Interval = TimeSpan.FromMinutes(_settings.CheckMoneyEveryMinutes);
+        _moneyTimer.Start();
+
         ApplyStartupRegistry(_settings.StartWithWindows);
         Check();
     }
@@ -101,26 +132,10 @@ public sealed partial class MainWindow : Window
         string processLabel = GetProcessLabel(processName);
 
         UpdateStatusVisuals(isPeak);
-
-        if (isPeak)
-        {
-            DateTime peakEnds = Service_PeakTime.CurrentPeakEndLocal(_settings);
-            StatusText.Text = "Peak pricing is active";
-            DetailText.Text = $"DeepSeek peak rates are in effect until {peakEnds:h:mm tt} local. {processLabel} is {(processOpen ? "running" : "not running")}.";
-            TrayIcon.ToolTipText = $"DeepSeek PEAK until {peakEnds:h:mm tt}";
-        }
-        else
-        {
-            DateTime nextPeak = Service_PeakTime.NextPeakStartLocal(_settings);
-            string nextPeakText = nextPeak == DateTime.MaxValue
-                ? "No upcoming peak window"
-                : $"Next peak starts {nextPeak:ddd h:mm tt} local";
-            StatusText.Text = "Off-peak pricing";
-            DetailText.Text = $"DeepSeek off-peak rates apply. {nextPeakText}. {processLabel} is {(processOpen ? "running" : "not running")}.";
-            TrayIcon.ToolTipText = nextPeak == DateTime.MaxValue
-                ? "DeepSeek off-peak"
-                : $"DeepSeek off-peak. Next peak {nextPeak:ddd h:mm tt}";
-        }
+        UpdateBannerAndPricing(isPeak);
+        UpdateTimeline();
+        UpdateDashboardBalance();
+        UpdateTrayTooltip(isPeak);
 
         bool shouldWarn = isPeak
             && _settings.WarningsEnabled
@@ -146,190 +161,299 @@ public sealed partial class MainWindow : Window
         }
 
         _currentPeakState = isPeak;
+        TrayIcon.IconSource = isPeak ? _peakTrayIcon : _offPeakTrayIcon;
+    }
+
+    private void UpdateBannerAndPricing(bool isPeak)
+    {
+        DateTime now = DateTime.Now;
+        DateTime nextPeak = Service_PeakTime.NextPeakStartLocal(_settings);
+        DateTime nextPeakEnd = Service_PeakTime.NextPeakEndLocal(_settings);
+        int hoursToday = Service_PeakTime.TotalPeakHoursTodayLocal(_settings);
+
         if (isPeak)
         {
-            StatusCard.Background = new SolidColorBrush(ColorHelper.FromArgb(40, 220, 38, 38));
-            StatusCard.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(170, 239, 68, 68));
-            StatusDot.Background = new SolidColorBrush(ColorHelper.FromArgb(255, 239, 68, 68));
-            StatusBadge.Background = new SolidColorBrush(ColorHelper.FromArgb(255, 220, 38, 38));
-            StatusBadgeText.Text = "PEAK 2×";
-            TrayIcon.IconSource = _peakTrayIcon;
+            DateTime cheapAgain = Service_PeakTime.CurrentPeakEndLocal(_settings);
+            DateTime nextCheap = Service_PeakTime.NextPeakStartLocal(_settings);
+            BannerTitle.Text = "Expensive pricing now";
+            BannerSubtitle.Text = $"Cheap pricing starts {cheapAgain:ddd h:mm tt} (in {FormatDuration(cheapAgain - now)})";
+            BannerPill.Background = (Brush)Application.Current.Resources["RedBrush"];
+            BannerPillText.Text = "EXPENSIVE";
+            ExpensiveStartsValue.Text = $"Now · until {cheapAgain:ddd h:mm tt}";
+            CheapAgainValue.Text = $"{cheapAgain:ddd h:mm tt}";
+            PricingSubtitle.Text = $"Expensive now · Cheap again {cheapAgain:ddd h:mm tt}";
         }
         else
         {
-            StatusCard.Background = new SolidColorBrush(ColorHelper.FromArgb(40, 13, 148, 136));
-            StatusCard.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(170, 20, 184, 166));
-            StatusDot.Background = new SolidColorBrush(ColorHelper.FromArgb(255, 20, 184, 166));
-            StatusBadge.Background = new SolidColorBrush(ColorHelper.FromArgb(255, 13, 148, 136));
-            StatusBadgeText.Text = "OFF-PEAK";
-            TrayIcon.IconSource = _offPeakTrayIcon;
-        }
-    }
-
-    private void PopulateSettingsControls()
-    {
-        WarningsToggle.IsOn = _settings.WarningsEnabled;
-        WarnOnlyWhenOpenToggle.IsOn = _settings.WarnOnlyWhenProcessOpen;
-        ProcessNameBox.Text = _settings.WatchedProcessName;
-        CooldownBox.Value = _settings.WarnCooldownMinutes;
-        IntervalBox.Value = _settings.CheckIntervalSeconds;
-        StartMinimizedToggle.IsOn = _settings.StartMinimizedToTray;
-        StartupToggle.IsOn = _settings.StartWithWindows;
-
-        foreach (PeakWindowRow row in _peakWindowRows)
-        {
-            row.PropertyChanged -= OnPeakWindowRowChanged;
+            BannerTitle.Text = "Cheap pricing now";
+            BannerSubtitle.Text = nextPeak == DateTime.MaxValue
+                ? "No expensive pricing windows are configured."
+                : $"Expensive pricing starts {nextPeak:ddd h:mm tt} (in {FormatDuration(nextPeak - now)})";
+            BannerPill.Background = (Brush)Application.Current.Resources["TealBrush"];
+            BannerPillText.Text = "CHEAP";
+            ExpensiveStartsValue.Text = nextPeak == DateTime.MaxValue
+                ? "—"
+                : $"{nextPeak:ddd h:mm tt} · in {FormatDuration(nextPeak - now)}";
+            CheapAgainValue.Text = nextPeakEnd == DateTime.MaxValue ? "—" : $"{nextPeakEnd:ddd h:mm tt}";
+            PricingSubtitle.Text = nextPeak == DateTime.MaxValue
+                ? "Cheap now · No expensive pricing configured"
+                : $"Cheap now · Expensive starts {nextPeak:ddd h:mm tt}";
         }
 
-        _peakWindowRows.Clear();
-        foreach (PeakWindow window in _settings.PeakWindows)
+        ExpensiveTodayValue.Text = hoursToday == 1 ? "1 hour total" : $"{hoursToday} hours total";
+        NowLegendText.Text = $"Now {now:h:mm tt}";
+    }
+
+    private void UpdateTimeline()
+    {
+        if (TimelineHost.ActualWidth <= 0)
         {
-            AddPeakWindowRow(new PeakWindowRow(window));
+            return;
         }
 
-        PeakWindowsList.ItemsSource = _peakWindowRows;
-        UpdateLocalSchedulePreview();
-    }
+        double width = TimelineHost.ActualWidth;
+        TimelineCanvas.Children.Clear();
+        TimelineLabelsCanvas.Children.Clear();
 
-    private void AddPeakWindowRow(PeakWindowRow row)
-    {
-        row.PropertyChanged += OnPeakWindowRowChanged;
-        _peakWindowRows.Add(row);
-    }
+        Brush redBrush = (Brush)Application.Current.Resources["RedBrush"];
+        Brush nowBrush = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        Brush secondaryBrush = (Brush)Application.Current.Resources["SecondaryTextBrush"];
 
-    private void OnPeakWindowRowChanged(object? sender, PropertyChangedEventArgs e) => UpdateLocalSchedulePreview();
-
-    private void UpdateLocalSchedulePreview()
-    {
-        var preview = new AppSettings
+        // Draw expensive blocks for today's local hours.
+        int runStart = -1;
+        for (int hour = 0; hour <= 24; hour++)
         {
-            PeakWindows = _peakWindowRows.Select(row => row.ToModel()).ToList(),
+            bool peak = false;
+            if (hour < 24)
+            {
+                DateTime local = DateTime.SpecifyKind(DateTime.Today.AddHours(hour), DateTimeKind.Local);
+                peak = Service_PeakTime.IsPeak(local.ToUniversalTime(), _settings);
+            }
+
+            if (peak && runStart < 0)
+            {
+                runStart = hour;
+            }
+            else if (!peak && runStart >= 0)
+            {
+                var block = new Border
+                {
+                    Height = 20,
+                    CornerRadius = new CornerRadius(5),
+                    Background = redBrush,
+                    Width = Math.Max(2, (hour - runStart) / 24d * width),
+                };
+                Canvas.SetLeft(block, runStart / 24d * width);
+                TimelineCanvas.Children.Add(block);
+                runStart = -1;
+            }
+        }
+
+        var nowLine = new Border
+        {
+            Width = 3,
+            Height = 20,
+            CornerRadius = new CornerRadius(1),
+            Background = nowBrush,
         };
-        LocalScheduleText.Text = Service_PeakTime.DescribeLocalSchedule(preview);
+        Canvas.SetLeft(nowLine, Math.Clamp(DateTime.Now.TimeOfDay.TotalHours / 24d * width - 1.5, 0, width - 3));
+        TimelineCanvas.Children.Add(nowLine);
+
+        (double Hour, string Text, bool Center)[] labels =
+        [
+            (0, "12 AM", false),
+            (4, "4 AM", true),
+            (12, "12 PM", true),
+            (19, "7 PM", true),
+            (22, "10 PM", true),
+        ];
+
+        foreach ((double hour, string text, bool center) in labels)
+        {
+            var label = new TextBlock
+            {
+                Text = text,
+                FontSize = 11,
+                Foreground = secondaryBrush,
+            };
+            double x = hour / 24d * width;
+            if (center)
+            {
+                x -= 16;
+            }
+
+            Canvas.SetLeft(label, Math.Clamp(x, 0, Math.Max(0, width - 40)));
+            TimelineLabelsCanvas.Children.Add(label);
+        }
     }
 
-    private void OnSaveSettingsClicked(object sender, RoutedEventArgs e)
+    private void OnTimelineSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTimeline();
+
+    private void UpdateTrayTooltip(bool isPeak)
     {
-        if (!TryReadSettingsFromControls(out AppSettings candidate, out string error))
+        string peakText;
+        if (isPeak)
         {
-            ShowValidationError(error);
+            DateTime peakEnds = Service_PeakTime.CurrentPeakEndLocal(_settings);
+            peakText = $"DeepSeek PEAK until {peakEnds:h:mm tt}";
+        }
+        else
+        {
+            DateTime nextPeak = Service_PeakTime.NextPeakStartLocal(_settings);
+            peakText = nextPeak == DateTime.MaxValue
+                ? "DeepSeek off-peak"
+                : $"DeepSeek off-peak. Next peak {nextPeak:ddd h:mm tt}";
+        }
+
+        string balanceText = _settings.ShowBalanceInTrayTip && _balance is not null
+            ? $" · {FormatMoney(_balance.Total, _balance.Symbol)} left"
+            : string.Empty;
+        TrayIcon.ToolTipText = peakText + balanceText;
+    }
+
+    private void OnNavDashboardClicked(object sender, RoutedEventArgs e) => NavigateTo("Dashboard");
+
+    private void OnNavBalanceClicked(object sender, RoutedEventArgs e) => NavigateTo("Balance");
+
+    private void OnNavPricingClicked(object sender, RoutedEventArgs e) => NavigateTo("Pricing");
+
+    private void OnNavSettingsClicked(object sender, RoutedEventArgs e) => NavigateTo("Settings");
+
+    private void OnFooterPricingTimesClicked(object sender, RoutedEventArgs e) => NavigateTo("Pricing");
+
+    private void OnFooterSeeBalanceClicked(object sender, RoutedEventArgs e) => NavigateTo("Balance");
+
+    private void NavigateTo(string page, bool refresh = true)
+    {
+        _currentPage = page;
+        ApplyPageVisibility();
+
+        if (page == "Pricing")
+        {
+            PopulatePricingRows();
+            UpdateYourTimeSummary();
+        }
+        else if (page == "Settings")
+        {
+            PopulateSettingsControls();
+        }
+        else if (page == "Dashboard")
+        {
+            Check();
+        }
+        else if (page == "Balance")
+        {
+            UpdateBalancePage();
+            if (refresh)
+            {
+                _ = RefreshBalanceAsync();
+                _ = RefreshUsageAsync();
+            }
+        }
+    }
+
+    private void UpdatePageHostMinHeight()
+    {
+        if (PageHost is null || PageScroll is null)
+        {
             return;
         }
 
-        try
+        if (PageScroll.ViewportHeight > 0)
         {
-            candidate.Save();
+            PageHost.MinHeight = PageScroll.ViewportHeight;
         }
-        catch (Exception ex)
-        {
-            ShowValidationError($"Could not save settings: {ex.Message}");
-            return;
-        }
-
-        _settings = candidate;
-        ValidationText.Visibility = Visibility.Collapsed;
-        SettingsStatusText.Text = "Settings saved.";
-        ProcessNameBox.Text = _settings.WatchedProcessName;
-        ApplyRuntimeSettings();
     }
 
-    private bool TryReadSettingsFromControls(out AppSettings settings, out string error)
+    private void ApplyPageVisibility()
     {
-        settings = new AppSettings();
+        DashboardPage.Visibility = _currentPage == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
+        BalancePage.Visibility = _currentPage == "Balance" ? Visibility.Visible : Visibility.Collapsed;
+        PricingPage.Visibility = _currentPage == "Pricing" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = _currentPage == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        if (!TryGetWholeNumber(CooldownBox.Value, 1, 1440, out int cooldown))
-        {
-            error = "Warning cooldown must be a whole number of minutes between 1 and 1440.";
-            return false;
-        }
+        DashboardFooter.Visibility = _currentPage == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
+        BalanceFooter.Visibility = _currentPage == "Balance" ? Visibility.Visible : Visibility.Collapsed;
+        PricingFooter.Visibility = _currentPage == "Pricing" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsFooter.Visibility = _currentPage == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        if (!TryGetWholeNumber(IntervalBox.Value, 5, 3600, out int interval))
-        {
-            error = "Check interval must be a whole number of seconds between 5 and 3600.";
-            return false;
-        }
-
-        settings.WarningsEnabled = WarningsToggle.IsOn;
-        settings.WarnCooldownMinutes = cooldown;
-        settings.CheckIntervalSeconds = interval;
-        settings.StartWithWindows = StartupToggle.IsOn;
-        settings.StartMinimizedToTray = StartMinimizedToggle.IsOn;
-        settings.WarnOnlyWhenProcessOpen = WarnOnlyWhenOpenToggle.IsOn;
-        settings.WatchedProcessName = ProcessNameBox.Text;
-        settings.PeakWindows = _peakWindowRows.Select(row => row.ToModel()).ToList();
-        return settings.TryValidate(out error);
+        ApplyNavStyle(NavDashboard, _currentPage == "Dashboard");
+        ApplyNavStyle(NavBalance, _currentPage == "Balance");
+        ApplyNavStyle(NavPricing, _currentPage == "Pricing");
+        ApplyNavStyle(NavSettings, _currentPage == "Settings");
     }
 
-    private static bool TryGetWholeNumber(double value, int min, int max, out int result)
+    private void ApplyNavStyle(Button button, bool selected)
     {
-        result = 0;
-        if (double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
-        {
-            return false;
-        }
-
-        if (Math.Abs(value - Math.Round(value)) > 0.0001)
-        {
-            return false;
-        }
-
-        result = (int)Math.Round(value);
-        return true;
+        button.Background = selected
+            ? (Brush)Application.Current.Resources["TealSoftBrush"]
+            : new SolidColorBrush(Colors.Transparent);
+        Brush foreground = selected
+            ? (Brush)Application.Current.Resources["TealBrush"]
+            : (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        button.Foreground = foreground;
+        ApplyForegroundToContent(button.Content as DependencyObject, foreground);
     }
 
-    private void ShowValidationError(string message)
+    private static void ApplyForegroundToContent(DependencyObject? element, Brush brush)
     {
-        ValidationText.Text = message;
-        ValidationText.Visibility = Visibility.Visible;
-        SettingsStatusText.Text = "Settings not saved.";
-    }
-
-    private void OnAddPeakWindowClicked(object sender, RoutedEventArgs e)
-    {
-        AddPeakWindowRow(new PeakWindowRow(PeakWindow.Default(12, 14)));
-        UpdateLocalSchedulePreview();
-    }
-
-    private void OnRemovePeakWindowClicked(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: PeakWindowRow row })
+        if (element is not null and not Button)
         {
-            row.PropertyChanged -= OnPeakWindowRowChanged;
-            _peakWindowRows.Remove(row);
-            UpdateLocalSchedulePreview();
+            switch (element)
+            {
+                case TextBlock textBlock:
+                    textBlock.Foreground = brush;
+                    break;
+                case IconElement icon:
+                    icon.Foreground = brush;
+                    break;
+            }
+
+            int count = VisualTreeHelper.GetChildrenCount(element);
+            for (int i = 0; i < count; i++)
+            {
+                ApplyForegroundToContent(VisualTreeHelper.GetChild(element, i), brush);
+            }
         }
     }
 
-    private void OnResetPeakWindowsClicked(object sender, RoutedEventArgs e)
+    private async Task RefreshAllAsync()
     {
-        foreach (PeakWindowRow row in _peakWindowRows)
-        {
-            row.PropertyChanged -= OnPeakWindowRowChanged;
-        }
-
-        _peakWindowRows.Clear();
-        foreach (PeakWindow window in AppSettings.CreateDefaultPeakWindows())
-        {
-            AddPeakWindowRow(new PeakWindowRow(window));
-        }
-
-        ValidationText.Visibility = Visibility.Collapsed;
-        SettingsStatusText.Text = "Peak windows reset to defaults. Save to apply.";
-        UpdateLocalSchedulePreview();
+        await RefreshBalanceAsync();
+        await RefreshUsageAsync();
     }
+
+    private async void OnBalanceRefreshClicked(object sender, RoutedEventArgs e) => await RefreshAllAsync();
+
+    private async void OnTrayRefreshClicked(object sender, RoutedEventArgs e) => await RefreshAllAsync();
+
+    private void OnAddMoneyClicked(object sender, RoutedEventArgs e) => OpenUrl(Service_DeepSeekBalance.TopUpUrl);
+
+    private void OnMyApiKeysClicked(object sender, RoutedEventArgs e) => OpenUrl(Service_DeepSeekUsage.ApiKeysUrl);
+
+    private void OnOpenWebsiteUsageClicked(object sender, RoutedEventArgs e) => OpenUrl(Service_DeepSeekUsage.UsageUrl);
 
     private void OnShowClicked(object sender, RoutedEventArgs e) => ShowWindow();
-
-    private void OnHideClicked(object sender, RoutedEventArgs e) => AppWindow.Hide();
-
-    private void OnCheckNowClicked(object sender, RoutedEventArgs e) => Check();
 
     private void OnExitClicked(object sender, RoutedEventArgs e)
     {
         _exiting = true;
         _timer.Stop();
+        _moneyTimer.Stop();
         TrayIcon.Dispose();
         Close();
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Opening the browser is best effort.
+        }
     }
 
     private void ApplyStartupRegistry(bool enabled)
@@ -393,6 +517,51 @@ public sealed partial class MainWindow : Window
     {
         string name = AppSettings.NormalizeProcessName(processName);
         return name.Equals("Code", StringComparison.OrdinalIgnoreCase) ? "VS Code" : name;
+    }
+
+    private static string FormatMoney(decimal value, string symbol) => $"{symbol}{value:0.00}";
+
+    private static string FormatMoneySigned(decimal value, string symbol) =>
+        value >= 0 ? $"+{symbol}{value:0.00}" : $"-{symbol}{Math.Abs(value):0.00}";
+
+    private static string FormatCompactTokens(decimal tokens)
+    {
+        if (tokens >= 1_000_000_000m)
+        {
+            return $"{tokens / 1_000_000_000m:0.##}B";
+        }
+
+        if (tokens >= 1_000_000m)
+        {
+            return $"{tokens / 1_000_000m:0.##}M";
+        }
+
+        if (tokens >= 1_000m)
+        {
+            return $"{tokens / 1_000m:0.##}K";
+        }
+
+        return $"{tokens:0}";
+    }
+
+    private static string FormatDuration(TimeSpan span)
+    {
+        if (span < TimeSpan.Zero)
+        {
+            span = TimeSpan.Zero;
+        }
+
+        if (span.TotalDays >= 1)
+        {
+            return $"{(int)span.TotalDays}d {span.Hours}h";
+        }
+
+        if (span.TotalHours >= 1)
+        {
+            return $"{(int)span.TotalHours}h {span.Minutes}m";
+        }
+
+        return $"{Math.Max(1, span.Minutes)}m";
     }
 
     private sealed class RelayCommand(Action execute) : ICommand
