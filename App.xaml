@@ -19,6 +19,10 @@
                     <SolidColorBrush x:Key="RedSoftBrush" Color="#FFFBEAEA" />
                     <SolidColorBrush x:Key="OrangeBrush" Color="#FFE29A32" />
                     <SolidColorBrush x:Key="GreyTrackBrush" Color="#FFE5E7EB" />
+                    <SolidColorBrush x:Key="NavHoverBrush" Color="#FFECEEF0" />
+                    <SolidColorBrush x:Key="NavPressedBrush" Color="#FFE2E5E8" />
+                    <SolidColorBrush x:Key="NavSelectedHoverBrush" Color="#FFD8EFEB" />
+                    <SolidColorBrush x:Key="NavSelectedPressedBrush" Color="#FFC9E8E2" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF0F7B6C" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF0B6256" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF0B6256" />
@@ -39,6 +43,10 @@
                     <SolidColorBrush x:Key="RedSoftBrush" Color="#FF3B2222" />
                     <SolidColorBrush x:Key="OrangeBrush" Color="#FFE9A23B" />
                     <SolidColorBrush x:Key="GreyTrackBrush" Color="#FF444444" />
+                    <SolidColorBrush x:Key="NavHoverBrush" Color="#FF252525" />
+                    <SolidColorBrush x:Key="NavPressedBrush" Color="#FF2F2F2F" />
+                    <SolidColorBrush x:Key="NavSelectedHoverBrush" Color="#FF17453F" />
+                    <SolidColorBrush x:Key="NavSelectedPressedBrush" Color="#FF1B524B" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF2BB3A0" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF239383" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF1D7B6E" />

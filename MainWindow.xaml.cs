@@ -6,6 +6,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Win32;
@@ -40,6 +41,8 @@ public sealed partial class MainWindow : Window
     private double _balanceBarPercent;
     private bool _apiKeyReplaced;
     private bool _sessionTokenReplaced;
+    private Button? _hoveredNav;
+    private Button? _pressedNav;
 
     public ICommand ShowWindowCommand { get; }
 
@@ -49,6 +52,7 @@ public sealed partial class MainWindow : Window
     {
         ShowWindowCommand = new RelayCommand(ShowWindow);
         InitializeComponent();
+        HookNavButtons();
 
         _peakTrayIcon = new BitmapImage(new Uri("ms-appx:///Assets/TrayIconPeak.ico"));
         _offPeakTrayIcon = new BitmapImage(new Uri("ms-appx:///Assets/TrayIconOffPeak.ico"));
@@ -377,6 +381,66 @@ public sealed partial class MainWindow : Window
         PricingFooter.Visibility = _currentPage == "Pricing" ? Visibility.Visible : Visibility.Collapsed;
         SettingsFooter.Visibility = _currentPage == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
+        RefreshNavVisuals();
+    }
+
+    private void HookNavButtons()
+    {
+        foreach (Button button in new[] { NavDashboard, NavBalance, NavPricing, NavSettings })
+        {
+            button.AddHandler(
+                UIElement.PointerPressedEvent,
+                new PointerEventHandler((_, _) =>
+                {
+                    _pressedNav = button;
+                    RefreshNavVisuals();
+                }),
+                handledEventsToo: true);
+            button.AddHandler(
+                UIElement.PointerReleasedEvent,
+                new PointerEventHandler((_, _) =>
+                {
+                    if (ReferenceEquals(_pressedNav, button))
+                    {
+                        _pressedNav = null;
+                    }
+
+                    RefreshNavVisuals();
+                }),
+                handledEventsToo: true);
+            button.PointerEntered += (_, _) =>
+            {
+                _hoveredNav = button;
+                RefreshNavVisuals();
+            };
+            button.PointerExited += (_, _) =>
+            {
+                if (ReferenceEquals(_hoveredNav, button))
+                {
+                    _hoveredNav = null;
+                }
+
+                if (ReferenceEquals(_pressedNav, button))
+                {
+                    _pressedNav = null;
+                }
+
+                RefreshNavVisuals();
+            };
+            button.PointerCaptureLost += (_, _) =>
+            {
+                if (ReferenceEquals(_pressedNav, button))
+                {
+                    _pressedNav = null;
+                }
+
+                RefreshNavVisuals();
+            };
+        }
+    }
+
+    private void RefreshNavVisuals()
+    {
         ApplyNavStyle(NavDashboard, _currentPage == "Dashboard");
         ApplyNavStyle(NavBalance, _currentPage == "Balance");
         ApplyNavStyle(NavPricing, _currentPage == "Pricing");
@@ -385,9 +449,26 @@ public sealed partial class MainWindow : Window
 
     private void ApplyNavStyle(Button button, bool selected)
     {
-        button.Background = selected
-            ? (Brush)Application.Current.Resources["TealSoftBrush"]
-            : new SolidColorBrush(Colors.Transparent);
+        bool hovered = ReferenceEquals(_hoveredNav, button);
+        bool pressed = ReferenceEquals(_pressedNav, button);
+        Brush background;
+        if (selected)
+        {
+            background = (Brush)Application.Current.Resources[
+                pressed ? "NavSelectedPressedBrush"
+                : hovered ? "NavSelectedHoverBrush"
+                : "TealSoftBrush"];
+        }
+        else
+        {
+            background = pressed
+                ? (Brush)Application.Current.Resources["NavPressedBrush"]
+                : hovered
+                    ? (Brush)Application.Current.Resources["NavHoverBrush"]
+                    : new SolidColorBrush(Colors.Transparent);
+        }
+
+        button.Background = background;
         Brush foreground = selected
             ? (Brush)Application.Current.Resources["TealBrush"]
             : (Brush)Application.Current.Resources["PrimaryTextBrush"];
@@ -401,7 +482,7 @@ public sealed partial class MainWindow : Window
         {
             switch (element)
             {
-                case TextBlock textBlock:
+                case TextBlock textBlock when !Equals(textBlock.Tag, "Secondary"):
                     textBlock.Foreground = brush;
                     break;
                 case IconElement icon:

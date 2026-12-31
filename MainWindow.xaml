@@ -19,9 +19,11 @@
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
-                <Setter Property="HorizontalContentAlignment" Value="Left" />
-                <Setter Property="Padding" Value="12,9" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Padding" Value="8,10" />
                 <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="MinHeight" Value="0" />
                 <Setter Property="FontSize" Value="14" />
                 <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
             </Style>
@@ -100,25 +102,35 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Grid.Row="1" Spacing="2">
+                <StackPanel Grid.Row="1" Spacing="4">
                     <Button x:Name="NavDashboard" Style="{StaticResource NavButtonStyle}" Click="OnNavDashboardClicked">
-                        <TextBlock Text="Dashboard" />
+                        <StackPanel HorizontalAlignment="Center" Spacing="1">
+                            <Image Width="46" Height="46" Source="ms-appx:///Assets/NavDashboard.png" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                            <TextBlock Text="Dashboard" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Peak status" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" Tag="Secondary" HorizontalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                     <Button x:Name="NavBalance" Style="{StaticResource NavButtonStyle}" Click="OnNavBalanceClicked">
-                        <TextBlock Text="Balance" />
+                        <StackPanel HorizontalAlignment="Center" Spacing="1">
+                            <Image Width="46" Height="46" Source="ms-appx:///Assets/NavBalance.png" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                            <TextBlock Text="Balance" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Money left" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" Tag="Secondary" HorizontalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                     <Button x:Name="NavPricing" Style="{StaticResource NavButtonStyle}" Click="OnNavPricingClicked">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="Clock" Width="16" Height="16" />
-                            <TextBlock Text="Pricing times" />
+                        <StackPanel HorizontalAlignment="Center" Spacing="1">
+                            <Image Width="46" Height="46" Source="ms-appx:///Assets/NavPricingTimes.png" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                            <TextBlock Text="Pricing" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="times" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" Tag="Secondary" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
                 <Button Grid.Row="3" x:Name="NavSettings" Style="{StaticResource NavButtonStyle}" Click="OnNavSettingsClicked">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <SymbolIcon Symbol="Setting" Width="16" Height="16" />
-                        <TextBlock Text="Settings" />
+                    <StackPanel HorizontalAlignment="Center" Spacing="1">
+                        <Image Width="46" Height="46" Source="ms-appx:///Assets/NavSettings.png" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                        <TextBlock Text="Settings" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="Preferences" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" Tag="Secondary" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
             </Grid>
