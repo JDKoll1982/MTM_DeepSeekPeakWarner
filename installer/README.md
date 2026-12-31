@@ -36,8 +36,8 @@ Optional parameters: `-Configuration`, `-OutputDirectory`.
 ## Silent install
 
 ```powershell
-& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.2.0-x64.exe" /silent
-& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.2.0-x64.exe" /silent /desktop
+& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.2.1-x64.exe" /silent
+& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.2.1-x64.exe" /silent /desktop
 ```
 
 Optional switches: `/desktop` creates the desktop shortcut, `/launch` starts the installed app after installation.
