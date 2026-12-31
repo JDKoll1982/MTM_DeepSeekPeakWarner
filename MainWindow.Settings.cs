@@ -30,6 +30,24 @@ public sealed partial class MainWindow
         ApiKeyBox.Text = _apiKeyMask;
         SessionTokenBox.Text = _sessionTokenMask;
         SettingsStatusText.Text = string.Empty;
+        UpdateAccountStatusPill();
+    }
+
+    private void UpdateAccountStatusPill()
+    {
+        if (AccountStatusPill is null || AccountStatusText is null)
+        {
+            return;
+        }
+
+        bool hasSavedKey = !string.IsNullOrWhiteSpace(_settings.ApiKeyProtected) && !_apiKeyReplaced;
+        AccountStatusText.Text = hasSavedKey ? "Key saved" : "No key saved";
+        AccountStatusPill.Background = hasSavedKey
+            ? (Brush)Application.Current.Resources["TealSoftBrush"]
+            : (Brush)Application.Current.Resources["GreyTrackBrush"];
+        AccountStatusText.Foreground = hasSavedKey
+            ? (Brush)Application.Current.Resources["TealBrush"]
+            : (Brush)Application.Current.Resources["SecondaryTextBrush"];
     }
 
     private void OnReplaceApiKeyClicked(object sender, RoutedEventArgs e)
@@ -38,6 +56,7 @@ public sealed partial class MainWindow
         ApiKeyBox.Text = string.Empty;
         ApiKeyBox.Focus(FocusState.Programmatic);
         SettingsStatusText.Text = "Paste a new API key, then Save.";
+        UpdateAccountStatusPill();
     }
 
     private void OnReplaceSessionTokenClicked(object sender, RoutedEventArgs e)
