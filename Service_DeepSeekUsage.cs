@@ -13,6 +13,13 @@ public sealed class ModelUsageRow
     public bool Cached { get; set; }
 }
 
+public sealed class DailyModelCost
+{
+    public DateTime Date { get; init; }
+    public string Model { get; init; } = string.Empty;
+    public decimal Cost { get; init; }
+}
+
 public enum UsageStatus
 {
     Success,
@@ -33,6 +40,9 @@ public sealed class UsageResult
     /// Authoritative per-day platform cost for the requested range when the cost endpoint succeeded; null means fall back to local samples.
     /// </summary>
     public IReadOnlyDictionary<DateTime, decimal>? DailyCosts { get; init; }
+
+    /// <summary>Per-day, per-model platform cost used by the Balance page daily breakdown.</summary>
+    public IReadOnlyList<DailyModelCost> DailyModelCosts { get; init; } = [];
 }
 
 public sealed class HourlyUsagePoint
@@ -56,7 +66,15 @@ public static class Service_DeepSeekUsage
 {
     private const string AmountUrl = "https://platform.deepseek.com/api/v0/usage/by_api_key/amount";
     private const string CostUrl = "https://platform.deepseek.com/api/v0/usage/by_api_key/cost";
+
+    // The platform rejects ranges longer than 31 calendar days with INVALID_PARAM.
+    private const int MaxRangeDaysPerRequest = 31;
+    private const string FriendlyUsageErrorMessage = "Couldn't load model usage — try Refresh to retry.";
+    private const string TokenExpiredMessage = "Token expired — paste a new session token in Settings.";
+    private const string NoTokenMessage = "No session token yet. Add one in Settings to see your models.";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly SemaphoreSlim HttpGate = new(1, 1);
+    private static readonly TimeSpan RequestSpacing = TimeSpan.FromMilliseconds(350);
 
     public static string UsageUrl => "https://platform.deepseek.com/usage";
     public static string ApiKeysUrl => "https://platform.deepseek.com/api_keys";
@@ -66,49 +84,63 @@ public static class Service_DeepSeekUsage
         string token = (sessionToken ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(token))
         {
-            return new UsageResult { Status = UsageStatus.NoToken, Message = "No session token yet. Add one in Settings to see your models." };
+            return new UsageResult { Status = UsageStatus.NoToken, Message = NoTokenMessage };
         }
 
         try
         {
-            string amountUrl = BuildUsageUrl(AmountUrl, range);
-            string costUrl = BuildUsageUrl(CostUrl, range);
-            (bool amountOk, bool amountExpired, string amountBody, string amountError) = await FetchAsync(amountUrl, token, cancellationToken).ConfigureAwait(false);
-            if (amountExpired)
-            {
-                return new UsageResult { Status = UsageStatus.TokenExpired, Message = "Token expired — paste a new session token in Settings." };
-            }
-
-            (bool costOk, bool costExpired, string costBody, string costError) = await FetchAsync(costUrl, token, cancellationToken).ConfigureAwait(false);
-            if (costExpired)
-            {
-                return new UsageResult { Status = UsageStatus.TokenExpired, Message = "Token expired — paste a new session token in Settings." };
-            }
-
-            if (!amountOk && !costOk)
-            {
-                return new UsageResult
-                {
-                    Status = UsageStatus.Error,
-                    Message = string.IsNullOrWhiteSpace(amountError) ? (string.IsNullOrWhiteSpace(costError) ? "Could not load model usage." : costError) : amountError,
-                };
-            }
-
             var models = new Dictionary<string, ModelUsageRow>(StringComparer.OrdinalIgnoreCase);
             int totalRequests = 0;
             int cachedRequests = 0;
             decimal cachedPromptTokens = 0;
             decimal uncachedPromptTokens = 0;
+            var dailyCosts = new Dictionary<DateTime, decimal>();
+            var modelDailyCosts = new Dictionary<(DateTime Date, string Model), decimal>();
 
-            if (amountOk)
+            for (DateTime date = range.StartLocalDate.Date; date <= range.EndLocalDate.Date; date = date.AddDays(1))
             {
-                ParseAmountJson(amountBody, models, ref totalRequests, ref cachedRequests, ref cachedPromptTokens, ref uncachedPromptTokens);
+                dailyCosts[date] = 0m;
             }
 
-            IReadOnlyDictionary<DateTime, decimal>? dailyCosts = null;
-            if (costOk)
+            TimeSpan queryOffset = GetQueryOffset(range);
+            bool costStructured = true;
+            foreach (DateRange chunk in SplitRange(range, MaxRangeDaysPerRequest))
             {
-                dailyCosts = ParseCostJson(costBody, models, range);
+                RangePartsResult amountParts = await FetchRangePartsAsync(AmountUrl, token, chunk, queryOffset, cancellationToken).ConfigureAwait(false);
+                if (amountParts.Expired)
+                {
+                    return new UsageResult { Status = UsageStatus.TokenExpired, Message = TokenExpiredMessage };
+                }
+
+                if (amountParts.Failed)
+                {
+                    return new UsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
+                }
+
+                RangePartsResult costParts = await FetchRangePartsAsync(CostUrl, token, chunk, queryOffset, cancellationToken).ConfigureAwait(false);
+                if (costParts.Expired)
+                {
+                    return new UsageResult { Status = UsageStatus.TokenExpired, Message = TokenExpiredMessage };
+                }
+
+                if (costParts.Failed)
+                {
+                    return new UsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
+                }
+
+                foreach ((DateRange partRange, string amountBody) in amountParts.Parts)
+                {
+                    _ = partRange;
+                    ParseAmountJson(amountBody, models, ref totalRequests, ref cachedRequests, ref cachedPromptTokens, ref uncachedPromptTokens);
+                }
+
+                foreach ((DateRange partRange, string costBody) in costParts.Parts)
+                {
+                    if (!TryParseCostJsonInto(costBody, models, partRange, queryOffset, dailyCosts, modelDailyCosts))
+                    {
+                        costStructured = false;
+                    }
+                }
             }
 
             int cachedPercent = totalRequests > 0 ? (int)Math.Round(100.0 * cachedRequests / totalRequests) : 0;
@@ -116,6 +148,16 @@ public static class Service_DeepSeekUsage
             {
                 cachedPercent = (int)Math.Round(100m * cachedPromptTokens / (cachedPromptTokens + uncachedPromptTokens));
             }
+
+            List<DailyModelCost> dailyModelList = costStructured
+                ? modelDailyCosts
+                    .Where(entry => entry.Value > 0m)
+                    .Select(entry => new DailyModelCost { Date = entry.Key.Date, Model = entry.Key.Model, Cost = entry.Value })
+                    .OrderByDescending(entry => entry.Date)
+                    .ThenByDescending(entry => entry.Cost)
+                    .ThenBy(entry => entry.Model, StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+                : [];
 
             return new UsageResult
             {
@@ -127,16 +169,33 @@ public static class Service_DeepSeekUsage
                     .ToList(),
                 TotalRequests = totalRequests,
                 CachedPercent = cachedPercent,
-                DailyCosts = dailyCosts,
+                DailyCosts = costStructured ? dailyCosts : null,
+                DailyModelCosts = dailyModelList,
             };
         }
         catch (OperationCanceledException)
         {
-            return new UsageResult { Status = UsageStatus.Error, Message = "Model usage request timed out." };
+            return new UsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
         }
         catch (Exception)
         {
-            return new UsageResult { Status = UsageStatus.Error, Message = "Could not load model usage." };
+            return new UsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
+        }
+    }
+
+    private static IEnumerable<DateRange> SplitRange(DateRange range, int maxDays)
+    {
+        DateTime start = range.StartLocalDate.Date;
+        DateTime end = range.EndLocalDate.Date;
+        for (DateTime chunkStart = start; chunkStart <= end; chunkStart = chunkStart.AddDays(maxDays))
+        {
+            DateTime chunkEnd = chunkStart.AddDays(maxDays - 1);
+            if (chunkEnd > end)
+            {
+                chunkEnd = end;
+            }
+
+            yield return new DateRange(RangeKind.Custom, chunkStart, chunkEnd);
         }
     }
 
@@ -145,40 +204,36 @@ public static class Service_DeepSeekUsage
         string token = (sessionToken ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(token))
         {
-            return new HourlyUsageResult { Status = UsageStatus.NoToken, Message = "No session token yet. Add one in Settings to see your models." };
+            return new HourlyUsageResult { Status = UsageStatus.NoToken, Message = NoTokenMessage };
         }
 
         DateRange today = new(RangeKind.Day, DateTime.Today, DateTime.Today);
+        TimeSpan queryOffset = GetQueryOffset(today);
         try
         {
-            (bool amountOk, bool amountExpired, string amountBody, string amountError) = await FetchAsync(BuildUsageUrl(AmountUrl, today), token, cancellationToken).ConfigureAwait(false);
-            if (amountExpired)
+            FetchResult amount = await FetchWithRetryAsync(BuildUsageUrl(AmountUrl, today, queryOffset), token, cancellationToken).ConfigureAwait(false);
+            if (amount.Outcome == FetchOutcome.Expired)
             {
-                return new HourlyUsageResult { Status = UsageStatus.TokenExpired, Message = "Token expired — paste a new session token in Settings." };
+                return new HourlyUsageResult { Status = UsageStatus.TokenExpired, Message = TokenExpiredMessage };
             }
 
-            (bool costOk, bool costExpired, string costBody, string costError) = await FetchAsync(BuildUsageUrl(CostUrl, today), token, cancellationToken).ConfigureAwait(false);
-            if (costExpired)
+            FetchResult cost = await FetchWithRetryAsync(BuildUsageUrl(CostUrl, today, queryOffset), token, cancellationToken).ConfigureAwait(false);
+            if (cost.Outcome == FetchOutcome.Expired)
             {
-                return new HourlyUsageResult { Status = UsageStatus.TokenExpired, Message = "Token expired — paste a new session token in Settings." };
+                return new HourlyUsageResult { Status = UsageStatus.TokenExpired, Message = TokenExpiredMessage };
             }
 
-            if (!amountOk || !costOk)
+            if (amount.Outcome != FetchOutcome.Success || cost.Outcome != FetchOutcome.Success)
             {
-                string error = !amountOk ? amountError : costError;
-                return new HourlyUsageResult
-                {
-                    Status = UsageStatus.Error,
-                    Message = string.IsNullOrWhiteSpace(error) ? "Could not load today's spending breakdown." : error,
-                };
+                return new HourlyUsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
             }
 
             var points = new Dictionary<(string Model, long UnixTime), HourlyUsageAccumulator>();
-            bool amountParsed = TryParseHourlyAmount(amountBody, points, out int amountBucketSeconds);
-            bool costParsed = TryParseHourlyCost(costBody, points, out int costBucketSeconds);
+            bool amountParsed = TryParseHourlyAmount(amount.Body, points, out int amountBucketSeconds);
+            bool costParsed = TryParseHourlyCost(cost.Body, points, out int costBucketSeconds);
             if (!amountParsed || !costParsed)
             {
-                return new HourlyUsageResult { Status = UsageStatus.Error, Message = "Could not read today's hourly usage." };
+                return new HourlyUsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
             }
 
             int bucketSeconds = amountBucketSeconds > 0 ? amountBucketSeconds : costBucketSeconds;
@@ -203,11 +258,11 @@ public static class Service_DeepSeekUsage
         }
         catch (OperationCanceledException)
         {
-            return new HourlyUsageResult { Status = UsageStatus.Error, Message = "Today's usage request timed out." };
+            return new HourlyUsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
         }
         catch (Exception)
         {
-            return new HourlyUsageResult { Status = UsageStatus.Error, Message = "Could not load today's spending breakdown." };
+            return new HourlyUsageResult { Status = UsageStatus.Error, Message = FriendlyUsageErrorMessage };
         }
     }
 
@@ -221,14 +276,34 @@ public static class Service_DeepSeekUsage
 
         try
         {
-            (bool costOk, bool costExpired, string costBody, _) = await FetchAsync(BuildUsageUrl(CostUrl, range), token, cancellationToken).ConfigureAwait(false);
-            if (!costOk || costExpired)
+            var models = new Dictionary<string, ModelUsageRow>(StringComparer.OrdinalIgnoreCase);
+            var dailyCosts = new Dictionary<DateTime, decimal>();
+            var modelDailyCosts = new Dictionary<(DateTime Date, string Model), decimal>();
+            for (DateTime date = range.StartLocalDate.Date; date <= range.EndLocalDate.Date; date = date.AddDays(1))
             {
-                return null;
+                dailyCosts[date] = 0m;
             }
 
-            var models = new Dictionary<string, ModelUsageRow>(StringComparer.OrdinalIgnoreCase);
-            return ParseCostJson(costBody, models, range);
+            bool costStructured = true;
+            TimeSpan queryOffset = GetQueryOffset(range);
+            foreach (DateRange chunk in SplitRange(range, MaxRangeDaysPerRequest))
+            {
+                RangePartsResult costParts = await FetchRangePartsAsync(CostUrl, token, chunk, queryOffset, cancellationToken).ConfigureAwait(false);
+                if (costParts.Expired || costParts.Failed)
+                {
+                    return null;
+                }
+
+                foreach ((DateRange partRange, string costBody) in costParts.Parts)
+                {
+                    if (!TryParseCostJsonInto(costBody, models, partRange, queryOffset, dailyCosts, modelDailyCosts))
+                    {
+                        costStructured = false;
+                    }
+                }
+            }
+
+            return costStructured ? dailyCosts : null;
         }
         catch (OperationCanceledException)
         {
@@ -240,51 +315,175 @@ public static class Service_DeepSeekUsage
         }
     }
 
-    private static string BuildUsageUrl(string baseUrl, DateRange range)
+    private static TimeSpan GetQueryOffset(DateRange range)
+    {
+        // Use one fixed offset for both boundaries and tz. Mixing the offsets of a DST transition
+        // makes the span longer than 31 days and the platform rejects it with INVALID_PARAM.
+        DateTime endLocal = DateTime.SpecifyKind(range.EndLocalDate.Date, DateTimeKind.Unspecified);
+        return TimeZoneInfo.Local.GetUtcOffset(endLocal);
+    }
+
+    private static string BuildUsageUrl(string baseUrl, DateRange range, TimeSpan queryOffset)
     {
         DateTime startLocal = DateTime.SpecifyKind(range.StartLocalDate.Date, DateTimeKind.Unspecified);
         DateTime endLocalExclusive = DateTime.SpecifyKind(range.EndLocalDate.Date.AddDays(1), DateTimeKind.Unspecified);
-        TimeSpan startOffset = TimeZoneInfo.Local.GetUtcOffset(startLocal);
-        TimeSpan endOffset = TimeZoneInfo.Local.GetUtcOffset(endLocalExclusive);
-        long start = new DateTimeOffset(startLocal, startOffset).ToUnixTimeSeconds();
+        long start = new DateTimeOffset(startLocal, queryOffset).ToUnixTimeSeconds();
 
         // The platform expects an exclusive end boundary; a 23:59:59 end is rejected with INVALID_PARAM.
-        long end = new DateTimeOffset(endLocalExclusive, endOffset).ToUnixTimeSeconds();
+        long end = new DateTimeOffset(endLocalExclusive, queryOffset).ToUnixTimeSeconds();
 
         // Website convention: tz is the local UTC offset in seconds (CST shows -21600).
-        int tz = (int)startOffset.TotalSeconds;
+        int tz = (int)queryOffset.TotalSeconds;
         return $"{baseUrl}?start={start}&end={end}&tz={tz}";
     }
 
-    private static async Task<(bool Ok, bool Expired, string Body, string Error)> FetchAsync(string url, string token, CancellationToken cancellationToken)
+    private enum FetchOutcome
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-        {
-            return (false, true, string.Empty, "Token expired.");
-        }
-
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-        {
-            return (false, false, string.Empty, $"DeepSeek returned {(int)response.StatusCode}.");
-        }
-
-        if (TryGetBusinessError(body, out string businessError))
-        {
-            return (false, false, string.Empty, businessError);
-        }
-
-        return (true, false, body, string.Empty);
+        Success,
+        Expired,
+        InvalidParam,
+        Transient,
+        Error,
     }
 
-    private static bool TryGetBusinessError(string body, out string message)
+    private sealed class FetchResult
     {
-        message = string.Empty;
+        public FetchOutcome Outcome { get; init; }
+        public string Body { get; init; } = string.Empty;
+    }
+
+    private sealed class RangePartsResult
+    {
+        public bool Expired { get; set; }
+        public bool Failed { get; set; }
+        public List<(DateRange Range, string Body)> Parts { get; } = [];
+    }
+
+    private static async Task<FetchResult> FetchWithRetryAsync(string url, string token, CancellationToken cancellationToken)
+    {
+        FetchResult result = await FetchOnceAsync(url, token, cancellationToken).ConfigureAwait(false);
+        int[] retryDelaysMs = [1200, 2800];
+        foreach (int delayMs in retryDelaysMs)
+        {
+            if (result.Outcome != FetchOutcome.Transient)
+            {
+                break;
+            }
+
+            await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
+            result = await FetchOnceAsync(url, token, cancellationToken).ConfigureAwait(false);
+        }
+
+        return result;
+    }
+
+    private static async Task<FetchResult> FetchOnceAsync(string url, string token, CancellationToken cancellationToken)
+    {
+        await HttpGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await Task.Delay(RequestSpacing, cancellationToken).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+            using HttpResponseMessage response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            {
+                return new FetchResult { Outcome = FetchOutcome.Expired };
+            }
+
+            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500)
+            {
+                return new FetchResult { Outcome = FetchOutcome.Transient };
+            }
+
+            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                // The platform sometimes answers with an empty 202 challenge body; retry after a pause.
+                return new FetchResult { Outcome = FetchOutcome.Transient };
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new FetchResult { Outcome = FetchOutcome.Error };
+            }
+
+            if (TryGetBusinessError(body, out string bizCode))
+            {
+                FetchOutcome outcome = string.Equals(bizCode, "INVALID_PARAM", StringComparison.OrdinalIgnoreCase)
+                    ? FetchOutcome.InvalidParam
+                    : FetchOutcome.Error;
+                return new FetchResult { Outcome = outcome };
+            }
+
+            return new FetchResult { Outcome = FetchOutcome.Success, Body = body };
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new FetchResult { Outcome = FetchOutcome.Transient };
+        }
+        catch (HttpRequestException)
+        {
+            return new FetchResult { Outcome = FetchOutcome.Transient };
+        }
+        finally
+        {
+            HttpGate.Release();
+        }
+    }
+
+    private static async Task<RangePartsResult> FetchRangePartsAsync(string baseUrl, string token, DateRange range, TimeSpan queryOffset, CancellationToken cancellationToken)
+    {
+        FetchResult result = await FetchWithRetryAsync(BuildUsageUrl(baseUrl, range, queryOffset), token, cancellationToken).ConfigureAwait(false);
+        if (result.Outcome == FetchOutcome.Expired)
+        {
+            return new RangePartsResult { Expired = true };
+        }
+
+        if (result.Outcome == FetchOutcome.Success)
+        {
+            var ok = new RangePartsResult();
+            ok.Parts.Add((range, result.Body));
+            return ok;
+        }
+
+        if (result.Outcome == FetchOutcome.InvalidParam)
+        {
+            if (range.DayCount <= 1)
+            {
+                // The platform rejects ranges that contain no usage data; treat an empty day as zero.
+                return new RangePartsResult();
+            }
+
+            int leftDays = range.DayCount / 2;
+            DateRange leftRange = new(RangeKind.Custom, range.StartLocalDate.Date, range.StartLocalDate.Date.AddDays(leftDays - 1));
+            DateRange rightRange = new(RangeKind.Custom, range.StartLocalDate.Date.AddDays(leftDays), range.EndLocalDate.Date);
+            RangePartsResult left = await FetchRangePartsAsync(baseUrl, token, leftRange, queryOffset, cancellationToken).ConfigureAwait(false);
+            if (left.Expired || left.Failed)
+            {
+                return left;
+            }
+
+            RangePartsResult right = await FetchRangePartsAsync(baseUrl, token, rightRange, queryOffset, cancellationToken).ConfigureAwait(false);
+            if (right.Expired || right.Failed)
+            {
+                return right;
+            }
+
+            var combined = new RangePartsResult();
+            combined.Parts.AddRange(left.Parts);
+            combined.Parts.AddRange(right.Parts);
+            return combined;
+        }
+
+        return new RangePartsResult { Failed = true };
+    }
+
+    private static bool TryGetBusinessError(string body, out string bizCode)
+    {
+        bizCode = string.Empty;
         try
         {
             using JsonDocument document = JsonDocument.Parse(body);
@@ -294,15 +493,12 @@ public static class Service_DeepSeekUsage
                 && data.ValueKind == JsonValueKind.Object
                 && data.TryGetProperty("biz_code", out JsonElement code)
                 && code.ValueKind == JsonValueKind.Number
-                && code.TryGetInt32(out int bizCode)
-                && bizCode != 0)
+                && code.TryGetInt32(out int bizCodeNumber)
+                && bizCodeNumber != 0)
             {
-                string bizMessage = data.TryGetProperty("biz_msg", out JsonElement messageElement) && messageElement.ValueKind == JsonValueKind.String
+                bizCode = data.TryGetProperty("biz_msg", out JsonElement messageElement) && messageElement.ValueKind == JsonValueKind.String
                     ? messageElement.GetString() ?? string.Empty
                     : string.Empty;
-                message = string.IsNullOrWhiteSpace(bizMessage)
-                    ? $"DeepSeek rejected the usage request ({bizCode})."
-                    : $"DeepSeek rejected the usage request ({bizMessage}).";
                 return true;
             }
         }
@@ -616,31 +812,42 @@ public static class Service_DeepSeekUsage
         }
     }
 
-    private static IReadOnlyDictionary<DateTime, decimal>? ParseCostJson(string json, Dictionary<string, ModelUsageRow> models, DateRange range)
+    private static bool TryParseCostJsonInto(
+        string json,
+        Dictionary<string, ModelUsageRow> models,
+        DateRange range,
+        TimeSpan queryOffset,
+        Dictionary<DateTime, decimal> dailyCosts,
+        Dictionary<(DateTime Date, string Model), decimal> modelDailyCosts)
     {
         try
         {
             using JsonDocument document = JsonDocument.Parse(json);
             JsonElement root = document.RootElement;
-            if (TryParseCostStructured(root, models, range, out IReadOnlyDictionary<DateTime, decimal> dailyCosts))
+            if (TryParseCostStructured(root, models, range, queryOffset, dailyCosts, modelDailyCosts))
             {
-                return dailyCosts;
+                return true;
             }
 
             int totalRequests = 0;
             int cachedRequests = 0;
             Walk(root, models, ref totalRequests, ref cachedRequests, isCost: true);
-            return null;
+            return false;
         }
         catch (JsonException)
         {
-            return null;
+            return false;
         }
     }
 
-    private static bool TryParseCostStructured(JsonElement root, Dictionary<string, ModelUsageRow> models, DateRange range, out IReadOnlyDictionary<DateTime, decimal> dailyCosts)
+    private static bool TryParseCostStructured(
+        JsonElement root,
+        Dictionary<string, ModelUsageRow> models,
+        DateRange range,
+        TimeSpan queryOffset,
+        Dictionary<DateTime, decimal> dailyCosts,
+        Dictionary<(DateTime Date, string Model), decimal> modelDailyCosts)
     {
-        dailyCosts = new Dictionary<DateTime, decimal>();
         if (!TryGetBizData(root, out JsonElement bizData)
             || !bizData.TryGetProperty("data", out JsonElement dataRoot)
             || dataRoot.ValueKind != JsonValueKind.Array)
@@ -648,10 +855,12 @@ public static class Service_DeepSeekUsage
             return false;
         }
 
-        var daily = new Dictionary<DateTime, decimal>();
         for (DateTime date = range.StartLocalDate.Date; date <= range.EndLocalDate.Date; date = date.AddDays(1))
         {
-            daily[date] = 0m;
+            if (!dailyCosts.ContainsKey(date))
+            {
+                dailyCosts[date] = 0m;
+            }
         }
 
         bool hasEntry = false;
@@ -716,17 +925,22 @@ public static class Service_DeepSeekUsage
                         && timeElement.ValueKind == JsonValueKind.Number
                         && timeElement.TryGetInt64(out long unixSeconds))
                     {
-                        DateTime localDate = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToLocalTime().Date;
-                        if (daily.ContainsKey(localDate))
+                        DateTime localDate = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).ToOffset(queryOffset).Date;
+                        if (dailyCosts.ContainsKey(localDate))
                         {
-                            daily[localDate] += cost;
+                            dailyCosts[localDate] += cost;
+                        }
+
+                        if (cost > 0m)
+                        {
+                            (DateTime Date, string Model) key = (localDate, modelName);
+                            modelDailyCosts[key] = (modelDailyCosts.TryGetValue(key, out decimal existing) ? existing : 0m) + cost;
                         }
                     }
                 }
             }
         }
 
-        dailyCosts = daily;
         return true;
     }
 
