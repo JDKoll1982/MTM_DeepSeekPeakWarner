@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
         _peakTrayIcon = new BitmapImage(new Uri("ms-appx:///Assets/TrayIconPeak.ico"));
         _offPeakTrayIcon = new BitmapImage(new Uri("ms-appx:///Assets/TrayIconOffPeak.ico"));
 
-        AppWindow.Resize(new SizeInt32(860, 920));
+        AppWindow.Resize(new SizeInt32(1220, 960));
         AppWindow.Closing += OnAppWindowClosing;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
@@ -169,8 +169,7 @@ public sealed partial class MainWindow : Window
     private void PopulateSettingsControls()
     {
         WarningsToggle.IsOn = _settings.WarningsEnabled;
-        WarnOnlyWhenOpenRadio.IsChecked = _settings.WarnOnlyWhenProcessOpen;
-        WarnAlwaysRadio.IsChecked = !_settings.WarnOnlyWhenProcessOpen;
+        WarnOnlyWhenOpenToggle.IsOn = _settings.WarnOnlyWhenProcessOpen;
         ProcessNameBox.Text = _settings.WatchedProcessName;
         CooldownBox.Value = _settings.WarnCooldownMinutes;
         IntervalBox.Value = _settings.CheckIntervalSeconds;
@@ -255,7 +254,7 @@ public sealed partial class MainWindow : Window
         settings.CheckIntervalSeconds = interval;
         settings.StartWithWindows = StartupToggle.IsOn;
         settings.StartMinimizedToTray = StartMinimizedToggle.IsOn;
-        settings.WarnOnlyWhenProcessOpen = WarnAlwaysRadio.IsChecked != true;
+        settings.WarnOnlyWhenProcessOpen = WarnOnlyWhenOpenToggle.IsOn;
         settings.WatchedProcessName = ProcessNameBox.Text;
         settings.PeakWindows = _peakWindowRows.Select(row => row.ToModel()).ToList();
         return settings.TryValidate(out error);
