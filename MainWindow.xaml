@@ -18,7 +18,7 @@
         <!-- Tray icon: visible even while the window is hidden -->
         <tb:TaskbarIcon
             x:Name="TrayIcon"
-            IconSource="Assets/TrayIcon.png"
+            IconSource="ms-appx:///Assets/TrayIcon.ico"
             ToolTipText="DeepSeek Peak Warner"
             LeftClickCommand="{x:Bind ShowWindowCommand}"
             DoubleClickCommand="{x:Bind ShowWindowCommand}">

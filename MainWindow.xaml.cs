@@ -143,7 +143,12 @@ public sealed partial class MainWindow : Window
 
     private sealed class RelayCommand(Action execute) : ICommand
     {
-        public event EventHandler? CanExecuteChanged;
+        event EventHandler? ICommand.CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => true;
         public void Execute(object? parameter) => execute();
     }
