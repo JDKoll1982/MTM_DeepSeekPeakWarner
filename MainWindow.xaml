@@ -270,8 +270,9 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="0.9*" />
-                            <RowDefinition Height="1.1*" />
+                            <RowDefinition Height="0.8*" />
+                            <RowDefinition Height="1.3*" />
+                            <RowDefinition Height="1.9*" />
                         </Grid.RowDefinitions>
 
                         <TextBlock Text="Dashboard" FontSize="27" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
@@ -341,17 +342,17 @@
                             </Border>
                         </Grid>
 
-                        <Border Grid.Row="3" Style="{StaticResource CardStyle}">
-                            <StackPanel Spacing="12">
+                        <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="20,14">
+                            <StackPanel Spacing="8">
                                 <TextBlock Text="Today: cheap vs expensive" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
 
-                                <Grid x:Name="TimelineHost" Height="20" Margin="0,22,0,0" SizeChanged="OnTimelineSizeChanged">
+                                <Grid x:Name="TimelineHost" Height="20" Margin="0,10,0,0" SizeChanged="OnTimelineSizeChanged">
                                     <Border Background="{ThemeResource GreyTrackBrush}" CornerRadius="6" />
                                     <Canvas x:Name="TimelineCanvas" Height="20" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                                 </Grid>
                                 <Canvas x:Name="TimelineLabelsCanvas" Height="18" />
 
-                                <StackPanel Orientation="Horizontal" Spacing="20" Margin="0,4,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="20">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <Border Width="20" Height="9" CornerRadius="2" Background="{ThemeResource RedBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="Expensive (2×)" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
@@ -366,7 +367,7 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,4,0,0" />
+                                <Border Height="1" Background="{ThemeResource CardBorderBrush}" Margin="0,2,0,0" />
 
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
@@ -388,6 +389,96 @@
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="4" Style="{StaticResource CardStyle}">
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Text="Today's spending: expensive vs cheap" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+
+                                <Grid x:Name="TodaySpendContentGrid" Grid.Row="1" ColumnSpacing="16" Margin="0,2,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel x:Name="ExpensiveHalf" Spacing="8">
+                                        <Border Background="{ThemeResource RedSoftBrush}" CornerRadius="8" Padding="14,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                    <Ellipse Width="9" Height="9" Fill="{ThemeResource RedBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="EXPENSIVE (peak)" FontSize="12" FontWeight="Bold" Foreground="{ThemeResource RedBrush}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="ExpensiveSpendTotalText" Grid.Column="1" Text="$0.00" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Model" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                            <TextBlock Grid.Column="1" Text="Cost" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                        </Grid>
+                                        <Border Height="1" Background="{ThemeResource CardBorderBrush}" />
+                                        <StackPanel x:Name="ExpensiveModelsPanel" Spacing="0" />
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Share of today's spend" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                            <TextBlock x:Name="ExpensiveShareText" Grid.Column="1" Text="0%" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="CheapHalf" Grid.Column="1" Spacing="8">
+                                        <Border Background="{ThemeResource TealSoftBrush}" CornerRadius="8" Padding="14,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                    <Ellipse Width="9" Height="9" Fill="{ThemeResource TealBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="CHEAP (off-peak)" FontSize="12" FontWeight="Bold" Foreground="{ThemeResource TealBrush}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="CheapSpendTotalText" Grid.Column="1" Text="$0.00" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Model" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                            <TextBlock Grid.Column="1" Text="Cost" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                        </Grid>
+                                        <Border Height="1" Background="{ThemeResource CardBorderBrush}" />
+                                        <StackPanel x:Name="CheapModelsPanel" Spacing="0" />
+                                        <Grid Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Share of today's spend" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                            <TextBlock x:Name="CheapShareText" Grid.Column="1" Text="0%" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock x:Name="TodaySpendEmptyText" Grid.Row="1" Text="No spending recorded yet today." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
+                                <TextBlock x:Name="TodaySpendNoteText" Grid.Row="2" Text="" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
+                            </Grid>
                         </Border>
                     </Grid>
 

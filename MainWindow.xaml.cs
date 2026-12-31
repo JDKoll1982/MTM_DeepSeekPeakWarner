@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
     private DateRange _usageRange;
     private bool _usageRangeSet;
     private Dictionary<DateTime, decimal>? _dashboardPlatformDailyCosts;
+    private HourlyUsageResult? _todayHourlyUsage;
     private DateRange _selectedRange = new(RangeKind.Week, DateTime.Today.AddDays(-6), DateTime.Today);
     private double _balanceBarPercent;
     private bool _apiKeyReplaced;

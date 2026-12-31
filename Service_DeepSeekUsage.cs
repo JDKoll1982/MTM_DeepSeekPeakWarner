@@ -35,6 +35,23 @@ public sealed class UsageResult
     public IReadOnlyDictionary<DateTime, decimal>? DailyCosts { get; init; }
 }
 
+public sealed class HourlyUsagePoint
+{
+    public string Model { get; init; } = string.Empty;
+    public long UnixTime { get; init; }
+    public decimal Tokens { get; init; }
+    public int Requests { get; init; }
+    public decimal Cost { get; init; }
+}
+
+public sealed class HourlyUsageResult
+{
+    public UsageStatus Status { get; init; }
+    public string Message { get; init; } = string.Empty;
+    public int BucketSeconds { get; init; }
+    public List<HourlyUsagePoint> Points { get; init; } = [];
+}
+
 public static class Service_DeepSeekUsage
 {
     private const string AmountUrl = "https://platform.deepseek.com/api/v0/usage/by_api_key/amount";
@@ -116,6 +133,77 @@ public static class Service_DeepSeekUsage
         catch (Exception)
         {
             return new UsageResult { Status = UsageStatus.Error, Message = "Could not load model usage." };
+        }
+    }
+
+    public static async Task<HourlyUsageResult> GetTodayHourlyUsageAsync(string? sessionToken, CancellationToken cancellationToken = default)
+    {
+        string token = (sessionToken ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(token))
+        {
+            return new HourlyUsageResult { Status = UsageStatus.NoToken, Message = "No session token yet. Add one in Settings to see your models." };
+        }
+
+        DateRange today = new(RangeKind.Day, DateTime.Today, DateTime.Today);
+        try
+        {
+            (bool amountOk, bool amountExpired, string amountBody, string amountError) = await FetchAsync(BuildUsageUrl(AmountUrl, today), token, cancellationToken).ConfigureAwait(false);
+            if (amountExpired)
+            {
+                return new HourlyUsageResult { Status = UsageStatus.TokenExpired, Message = "Token expired — paste a new session token in Settings." };
+            }
+
+            (bool costOk, bool costExpired, string costBody, string costError) = await FetchAsync(BuildUsageUrl(CostUrl, today), token, cancellationToken).ConfigureAwait(false);
+            if (costExpired)
+            {
+                return new HourlyUsageResult { Status = UsageStatus.TokenExpired, Message = "Token expired — paste a new session token in Settings." };
+            }
+
+            if (!amountOk || !costOk)
+            {
+                string error = !amountOk ? amountError : costError;
+                return new HourlyUsageResult
+                {
+                    Status = UsageStatus.Error,
+                    Message = string.IsNullOrWhiteSpace(error) ? "Could not load today's spending breakdown." : error,
+                };
+            }
+
+            var points = new Dictionary<(string Model, long UnixTime), HourlyUsageAccumulator>();
+            bool amountParsed = TryParseHourlyAmount(amountBody, points, out int amountBucketSeconds);
+            bool costParsed = TryParseHourlyCost(costBody, points, out int costBucketSeconds);
+            if (!amountParsed || !costParsed)
+            {
+                return new HourlyUsageResult { Status = UsageStatus.Error, Message = "Could not read today's hourly usage." };
+            }
+
+            int bucketSeconds = amountBucketSeconds > 0 ? amountBucketSeconds : costBucketSeconds;
+            return new HourlyUsageResult
+            {
+                Status = UsageStatus.Success,
+                BucketSeconds = bucketSeconds,
+                Points = points.Values
+                    .Where(point => point.Tokens > 0 || point.Requests > 0 || point.Cost > 0)
+                    .Select(point => new HourlyUsagePoint
+                    {
+                        Model = point.Model,
+                        UnixTime = point.UnixTime,
+                        Tokens = point.Tokens,
+                        Requests = point.Requests,
+                        Cost = point.Cost,
+                    })
+                    .OrderBy(point => point.UnixTime)
+                    .ThenBy(point => point.Model, StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            return new HourlyUsageResult { Status = UsageStatus.Error, Message = "Today's usage request timed out." };
+        }
+        catch (Exception)
+        {
+            return new HourlyUsageResult { Status = UsageStatus.Error, Message = "Could not load today's spending breakdown." };
         }
     }
 
@@ -220,6 +308,201 @@ public static class Service_DeepSeekUsage
         }
 
         return false;
+    }
+
+    private sealed class HourlyUsageAccumulator
+    {
+        public string Model { get; init; } = string.Empty;
+        public long UnixTime { get; init; }
+        public decimal Tokens { get; set; }
+        public int Requests { get; set; }
+        public decimal Cost { get; set; }
+    }
+
+    private static bool TryParseHourlyAmount(string json, Dictionary<(string Model, long UnixTime), HourlyUsageAccumulator> points, out int bucketSeconds)
+    {
+        bucketSeconds = 0;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            if (!TryGetBizData(root, out JsonElement bizData)
+                || !bizData.TryGetProperty("series", out JsonElement series)
+                || series.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            if (bizData.TryGetProperty("bucket", out JsonElement bucketElement)
+                && bucketElement.ValueKind == JsonValueKind.Number
+                && bucketElement.TryGetInt32(out int parsedBucket))
+            {
+                bucketSeconds = parsedBucket;
+            }
+
+            foreach (JsonElement item in series.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                string modelName = ReadModelName(item);
+                if (string.IsNullOrWhiteSpace(modelName)
+                    || !item.TryGetProperty("buckets", out JsonElement buckets)
+                    || buckets.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                foreach (JsonElement bucket in buckets.EnumerateArray())
+                {
+                    if (bucket.ValueKind != JsonValueKind.Object || !TryReadUnixTime(bucket, out long unixTime))
+                    {
+                        continue;
+                    }
+
+                    JsonElement usage = bucket.TryGetProperty("usage", out JsonElement usageElement) && usageElement.ValueKind == JsonValueKind.Object
+                        ? usageElement
+                        : bucket;
+                    var row = new ModelUsageRow { Model = modelName };
+                    int requests = 0;
+                    int cachedRequests = 0;
+                    decimal cachedPromptTokens = 0;
+                    decimal uncachedPromptTokens = 0;
+                    ApplyAmountUsage(usage, row, ref requests, ref cachedRequests, ref cachedPromptTokens, ref uncachedPromptTokens);
+                    if (row.Tokens <= 0 && requests <= 0)
+                    {
+                        continue;
+                    }
+
+                    HourlyUsageAccumulator accumulator = GetOrCreateHourlyPoint(points, modelName, unixTime);
+                    accumulator.Tokens += row.Tokens;
+                    accumulator.Requests += requests;
+                }
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryParseHourlyCost(string json, Dictionary<(string Model, long UnixTime), HourlyUsageAccumulator> points, out int bucketSeconds)
+    {
+        bucketSeconds = 0;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            if (!TryGetBizData(root, out JsonElement bizData)
+                || !bizData.TryGetProperty("data", out JsonElement dataRoot)
+                || dataRoot.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            if (bizData.TryGetProperty("bucket", out JsonElement bucketElement)
+                && bucketElement.ValueKind == JsonValueKind.Number
+                && bucketElement.TryGetInt32(out int parsedBucket))
+            {
+                bucketSeconds = parsedBucket;
+            }
+
+            bool hasEntry = false;
+            JsonElement selectedEntry = default;
+            foreach (JsonElement entry in dataRoot.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                string currency = entry.TryGetProperty("currency", out JsonElement currencyElement) && currencyElement.ValueKind == JsonValueKind.String
+                    ? currencyElement.GetString() ?? string.Empty
+                    : string.Empty;
+                if (string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedEntry = entry;
+                    hasEntry = true;
+                    break;
+                }
+
+                if (!hasEntry)
+                {
+                    selectedEntry = entry;
+                    hasEntry = true;
+                }
+            }
+
+            if (!hasEntry
+                || !selectedEntry.TryGetProperty("series", out JsonElement costSeries)
+                || costSeries.ValueKind != JsonValueKind.Array)
+            {
+                return true;
+            }
+
+            foreach (JsonElement item in costSeries.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                string modelName = ReadModelName(item);
+                if (string.IsNullOrWhiteSpace(modelName)
+                    || !item.TryGetProperty("buckets", out JsonElement buckets)
+                    || buckets.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                foreach (JsonElement bucket in buckets.EnumerateArray())
+                {
+                    if (bucket.ValueKind != JsonValueKind.Object || !TryReadUnixTime(bucket, out long unixTime))
+                    {
+                        continue;
+                    }
+
+                    decimal cost = ReadBucketCost(bucket);
+                    if (cost <= 0)
+                    {
+                        continue;
+                    }
+
+                    HourlyUsageAccumulator accumulator = GetOrCreateHourlyPoint(points, modelName, unixTime);
+                    accumulator.Cost += cost;
+                }
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static HourlyUsageAccumulator GetOrCreateHourlyPoint(Dictionary<(string Model, long UnixTime), HourlyUsageAccumulator> points, string modelName, long unixTime)
+    {
+        (string Model, long UnixTime) key = (modelName, unixTime);
+        if (!points.TryGetValue(key, out HourlyUsageAccumulator? accumulator))
+        {
+            accumulator = new HourlyUsageAccumulator { Model = modelName, UnixTime = unixTime };
+            points[key] = accumulator;
+        }
+
+        return accumulator;
+    }
+
+    private static bool TryReadUnixTime(JsonElement bucket, out long unixTime)
+    {
+        unixTime = 0;
+        return bucket.TryGetProperty("time", out JsonElement timeElement)
+            && timeElement.ValueKind == JsonValueKind.Number
+            && timeElement.TryGetInt64(out unixTime);
     }
 
     private static void ParseAmountJson(string json, Dictionary<string, ModelUsageRow> models, ref int totalRequests, ref int cachedRequests, ref decimal cachedPromptTokens, ref decimal uncachedPromptTokens)

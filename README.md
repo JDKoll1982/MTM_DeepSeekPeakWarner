@@ -9,6 +9,8 @@ English.
 - Warns when the watched app (default `Code` / VS Code) is open during expensive pricing.
 - Shows current cheap vs expensive pricing, balance, spend today, money-left estimate, and a today
   timeline.
+- Shows today's spending split into expensive (peak) and cheap (off-peak) halves with per-model
+  tokens, requests, cost, and share of today's spend.
 - Shows balance, a spending chart, recent balance changes, and a models-you-used table on the
   Balance page.
 - Lets you edit expensive pricing windows in UTC, with defaults 01:00–04:00 and 06:00–10:00 UTC,
@@ -22,7 +24,9 @@ English.
   `/api/v0/usage/by_api_key/amount` and `/api/v0/usage/by_api_key/cost` endpoints; the token may
   expire and can be replaced in Settings. When platform daily costs are available they are
   authoritative for the selected range; local balance samples are the fallback.
-- Dashboard spend today, this week, and money-left estimate use the same merged spending data.
+- Dashboard spend today, this week, and money-left estimate use the same merged spending data. The
+  peak vs off-peak spending card uses today's hourly platform buckets classified by the app's
+  configured peak windows.
 - The API key and session token are encrypted per Windows user with DPAPI and sent only to DeepSeek.
 - Useful links: `https://platform.deepseek.com/top_up`, `https://platform.deepseek.com/usage`, and
   `https://platform.deepseek.com/api_keys`.

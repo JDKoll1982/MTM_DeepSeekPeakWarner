@@ -59,6 +59,7 @@ public sealed partial class MainWindow
             _usageRange = requestedRange;
             _usageRangeSet = true;
             _dashboardPlatformDailyCosts = null;
+            _todayHourlyUsage = null;
             UpdateBalancePage();
             UpdateDashboardBalance();
             return;
@@ -110,6 +111,21 @@ public sealed partial class MainWindow
         else
         {
             _dashboardPlatformDailyCosts = null;
+        }
+
+        if (result.Status == UsageStatus.Success)
+        {
+            HourlyUsageResult hourly = await Service_DeepSeekUsage.GetTodayHourlyUsageAsync(token);
+            if (requestVersion != _usageRequestVersion)
+            {
+                return;
+            }
+
+            _todayHourlyUsage = hourly.Status == UsageStatus.Success ? hourly : null;
+        }
+        else
+        {
+            _todayHourlyUsage = null;
         }
 
         UpdateBalancePage();
@@ -196,17 +212,29 @@ public sealed partial class MainWindow
         DashAlertBelowText.Text = $"Alert below {symbol}{_settings.AlertBelowUsd:0.00}";
 
         List<BalanceSample> samples = HistoryStore.LoadSamples();
-        IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = GetDashboardPlatformCosts();
         DateTime todayDate = DateTime.Today;
+        TodaySpendBreakdown? breakdown = _todayHourlyUsage is not null
+            ? TodaySpendBreakdown.Build(_todayHourlyUsage, _settings)
+            : null;
+        IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = GetDashboardPlatformCosts();
+        if (breakdown is { Available: true } && _dashboardPlatformDailyCosts is not null)
+        {
+            // Keep Spent today equal to the rounded halves shown on the breakdown card.
+            _dashboardPlatformDailyCosts[todayDate] = breakdown.DisplayTotal;
+        }
+
         DateTimeOffset weekStart = new(todayDate.AddDays(-6), TimeZoneInfo.Local.GetUtcOffset(todayDate.AddDays(-6)));
         DateTimeOffset weekEnd = new(todayDate.AddDays(1).AddTicks(-1), TimeZoneInfo.Local.GetUtcOffset(todayDate));
-        decimal today = HistoryStore.GetSpendToday(samples, platformDailyCosts);
+        decimal today = breakdown is { Available: true }
+            ? breakdown.DisplayTotal
+            : HistoryStore.GetSpendToday(samples, platformDailyCosts);
         decimal week = platformDailyCosts is not null
             ? HistoryStore.GetPlatformSpendBetween(platformDailyCosts, todayDate.AddDays(-6), todayDate)
             : HistoryStore.GetSpendBetween(samples, weekStart, weekEnd);
 
         DashSpentTodayText.Text = FormatMoney(today, symbol);
         DashSpentWeekText.Text = $"{FormatMoney(week, symbol)} this week";
+        RenderTodaySpendBreakdown(breakdown, symbol);
 
         if (_balance is null)
         {
@@ -223,6 +251,95 @@ public sealed partial class MainWindow
 
         double days = (double)(_balance.Total / averageDaily);
         DashMoneyLastsText.Text = days < 1 ? "<1 day" : $"~{Math.Max(1, Math.Round(days)):0} days";
+    }
+
+    private void RenderTodaySpendBreakdown(TodaySpendBreakdown? breakdown, string symbol)
+    {
+        if (TodaySpendContentGrid is null)
+        {
+            return;
+        }
+
+        bool showContent = breakdown is { Available: true }
+            && breakdown.Total > 0
+            && (breakdown.ExpensiveModels.Count > 0 || breakdown.CheapModels.Count > 0);
+        if (!showContent)
+        {
+            TodaySpendContentGrid.Visibility = Visibility.Collapsed;
+            TodaySpendEmptyText.Visibility = Visibility.Visible;
+            TodaySpendNoteText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        TodaySpendContentGrid.Visibility = Visibility.Visible;
+        TodaySpendEmptyText.Visibility = Visibility.Collapsed;
+        ExpensiveSpendTotalText.Text = FormatMoney(breakdown!.DisplayExpensiveTotal, symbol);
+        CheapSpendTotalText.Text = FormatMoney(breakdown.DisplayCheapTotal, symbol);
+        ExpensiveShareText.Text = $"{breakdown.ExpensiveSharePercent}%";
+        CheapShareText.Text = $"{breakdown.CheapSharePercent}%";
+        RenderBreakdownModels(ExpensiveModelsPanel, breakdown.ExpensiveModels, symbol);
+        RenderBreakdownModels(CheapModelsPanel, breakdown.CheapModels, symbol);
+
+        if (!string.IsNullOrWhiteSpace(breakdown.OnlyModelUsed))
+        {
+            TodaySpendNoteText.Text = $"Only {breakdown.OnlyModelUsed} used today — other models appear here when you use them.";
+            TodaySpendNoteText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            TodaySpendNoteText.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void RenderBreakdownModels(StackPanel panel, IReadOnlyList<SpendBreakdownRow> models, string symbol)
+    {
+        panel.Children.Clear();
+        Brush primary = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        Brush secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
+        Brush border = (Brush)Application.Current.Resources["CardBorderBrush"];
+
+        foreach (SpendBreakdownRow model in models)
+        {
+            var row = new Grid { Padding = new Thickness(0, 8, 0, 8) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var namePanel = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            namePanel.Children.Add(new TextBlock
+            {
+                Text = model.Model,
+                FontSize = 13,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = primary,
+            });
+            namePanel.Children.Add(new TextBlock
+            {
+                Text = $"{FormatCompactTokens(model.Tokens)} tokens · {model.Requests:N0} requests",
+                FontSize = 11,
+                Foreground = secondary,
+            });
+            row.Children.Add(namePanel);
+
+            var costText = new TextBlock
+            {
+                Text = FormatMoney(model.Cost, symbol),
+                FontSize = 13,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = primary,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0),
+            };
+            Grid.SetColumn(costText, 1);
+            row.Children.Add(costText);
+
+            panel.Children.Add(new Border
+            {
+                BorderBrush = border,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Child = row,
+            });
+        }
     }
 
     private void UpdateBalancePage()
