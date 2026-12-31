@@ -76,6 +76,11 @@ public sealed class AppSettings
     public bool WarnOnlyWhenProcessOpen { get; set; } = true;
     public string WatchedProcessName { get; set; } = "Code";
     public List<PeakWindow> PeakWindows { get; set; } = CreateDefaultPeakWindows();
+    public string ApiKeyProtected { get; set; } = string.Empty;
+    public string SessionTokenProtected { get; set; } = string.Empty;
+    public double AlertBelowUsd { get; set; } = 5;
+    public int CheckMoneyEveryMinutes { get; set; } = 5;
+    public bool ShowBalanceInTrayTip { get; set; } = true;
 
     public static string SettingsDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeepSeekPeakWarner");
@@ -127,6 +132,12 @@ public sealed class AppSettings
     {
         WarnCooldownMinutes = Math.Clamp(WarnCooldownMinutes, 1, 1440);
         CheckIntervalSeconds = Math.Clamp(CheckIntervalSeconds, 5, 3600);
+        CheckMoneyEveryMinutes = Math.Clamp(CheckMoneyEveryMinutes, 1, 1440);
+        AlertBelowUsd = double.IsNaN(AlertBelowUsd) || double.IsInfinity(AlertBelowUsd)
+            ? 5
+            : Math.Clamp(AlertBelowUsd, 0, 100000);
+        ApiKeyProtected ??= string.Empty;
+        SessionTokenProtected ??= string.Empty;
         WatchedProcessName = NormalizeProcessName(WatchedProcessName);
         PeakWindows ??= CreateDefaultPeakWindows();
 
@@ -156,10 +167,22 @@ public sealed class AppSettings
             return false;
         }
 
+        if (CheckMoneyEveryMinutes is < 1 or > 1440)
+        {
+            error = "Check money every (min) must be between 1 and 1440.";
+            return false;
+        }
+
+        if (double.IsNaN(AlertBelowUsd) || double.IsInfinity(AlertBelowUsd) || AlertBelowUsd is < 0 or > 100000)
+        {
+            error = "Alert me below ($) must be between 0 and 100000.";
+            return false;
+        }
+
         WatchedProcessName = NormalizeProcessName(WatchedProcessName);
         if (string.IsNullOrWhiteSpace(WatchedProcessName))
         {
-            error = "Enter a process name to watch, for example Code.";
+            error = "Enter an app to watch, for example Code.";
             return false;
         }
 

@@ -86,6 +86,67 @@ public static class Service_PeakTime
         return nextStartUtc?.ToLocalTime() ?? DateTime.MaxValue;
     }
 
+    /// <summary>Local time the next cheap period begins (current peak end, or the end of the next peak window).</summary>
+    public static DateTime NextPeakEndLocal(AppSettings settings)
+    {
+        if (IsPeakNow(settings))
+        {
+            return CurrentPeakEndLocal(settings);
+        }
+
+        DateTime utc = DateTime.UtcNow;
+        DateTime? bestStartUtc = null;
+        DateTime? bestEndUtc = null;
+
+        for (int dayOffset = 0; dayOffset <= 14; dayOffset++)
+        {
+            DateTime date = utc.Date.AddDays(dayOffset);
+            foreach (PeakWindow window in settings.PeakWindows)
+            {
+                if (!window.IncludesDay(date.DayOfWeek) || window.EndHourUtc <= window.StartHourUtc)
+                {
+                    continue;
+                }
+
+                DateTime startUtc = date.AddHours(window.StartHourUtc);
+                if (startUtc <= utc)
+                {
+                    continue;
+                }
+
+                if (bestStartUtc is null || startUtc < bestStartUtc)
+                {
+                    bestStartUtc = startUtc;
+                    bestEndUtc = date.AddHours(window.EndHourUtc);
+                }
+            }
+
+            if (bestStartUtc is not null)
+            {
+                break;
+            }
+        }
+
+        return bestEndUtc?.ToLocalTime() ?? DateTime.MaxValue;
+    }
+
+    /// <summary>Total peak hours that fall on today's local calendar day.</summary>
+    public static int TotalPeakHoursTodayLocal(AppSettings settings)
+    {
+        int count = 0;
+        DateTime today = DateTime.Today;
+        for (int hour = 0; hour < 24; hour++)
+        {
+            DateTime local = DateTime.SpecifyKind(today.AddHours(hour), DateTimeKind.Local);
+            if (IsPeak(local.ToUniversalTime(), settings))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>Human-readable schedule converted from UTC into the current local time zone.</summary>
     public static string DescribeLocalSchedule(AppSettings settings)
     {
@@ -94,9 +155,6 @@ public static class Service_PeakTime
             return "No peak windows configured.";
         }
 
-        TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow);
-        string sign = offset < TimeSpan.Zero ? "-" : "+";
-        string offsetText = $"UTC{sign}{offset.Duration().ToString(@"hh\:mm", CultureInfo.InvariantCulture)}";
         DateTime utcToday = DateTime.UtcNow.Date;
         var descriptions = new List<string>();
 
@@ -134,12 +192,23 @@ public static class Service_PeakTime
             }
 
             string days = FormatDays(localDays);
-            string start = sampleStartLocal.Value.ToString("h:mm tt", CultureInfo.InvariantCulture);
-            string end = sampleEndLocal.Value.ToString("h:mm tt", CultureInfo.InvariantCulture);
-            descriptions.Add($"{days} {start}–{end}");
+            string timeRange = FormatLocalTimeRange(sampleStartLocal.Value, sampleEndLocal.Value);
+            descriptions.Add($"{days} {timeRange}");
         }
 
-        return $"Your local time ({offsetText}): {string.Join(" · ", descriptions)}";
+        return string.Join(" · ", descriptions);
+    }
+
+    private static string FormatLocalTimeRange(DateTime startLocal, DateTime endLocal)
+    {
+        bool startPm = startLocal.Hour >= 12;
+        bool endPm = endLocal.Hour >= 12;
+        if (startPm == endPm)
+        {
+            return $"{startLocal.ToString("h:mm", CultureInfo.InvariantCulture)}–{endLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)}";
+        }
+
+        return $"{startLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)}–{endLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)}";
     }
 
     private static string FormatDays(IEnumerable<DayOfWeek> days)
