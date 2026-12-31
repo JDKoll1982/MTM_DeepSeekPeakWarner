@@ -17,12 +17,13 @@ pwsh -File installer\Build-Installer.ps1
 
 The script:
 
+- reads `Version` from `DeepSeekPeakWarner.csproj` (the single source of truth)
 - publishes `DeepSeekPeakWarner.csproj` with `-c Release -r win-x64 --self-contained true -p:Platform=x64`
 - zips the published folder into `artifacts/installer/payload.zip`
-- builds the self-contained single-file WinForms installer with the payload and uninstaller embedded
+- builds the self-contained single-file WinForms installer with the payload and uninstaller embedded, passing the csproj version as installer metadata
 - copies the result to `%USERPROFILE%\Desktop\DeepSeekPeakWarner-Setup-<version>-x64.exe`
 
-Optional parameters: `-Version`, `-Configuration`, `-OutputDirectory`.
+Optional parameters: `-Configuration`, `-OutputDirectory`.
 
 ## Install behavior
 
@@ -35,8 +36,8 @@ Optional parameters: `-Version`, `-Configuration`, `-OutputDirectory`.
 ## Silent install
 
 ```powershell
-& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.0.0-x64.exe" /silent
-& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.0.0-x64.exe" /silent /desktop
+& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.1.0-x64.exe" /silent
+& "$env:USERPROFILE\Desktop\DeepSeekPeakWarner-Setup-1.1.0-x64.exe" /silent /desktop
 ```
 
 Optional switches: `/desktop` creates the desktop shortcut, `/launch` starts the installed app after installation.

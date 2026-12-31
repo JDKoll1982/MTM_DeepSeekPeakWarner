@@ -1,17 +1,25 @@
 param(
     [string]$Configuration = 'Release',
-    [string]$Version = '1.0.0',
     [string]$OutputDirectory = (Join-Path $env:USERPROFILE 'Desktop')
 )
 
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$appProject = Join-Path $repoRoot 'DeepSeekPeakWarner.csproj'
 $publishDir = Join-Path $repoRoot 'artifacts\publish\win-x64'
 $installerStage = Join-Path $repoRoot 'artifacts\installer'
 $payloadZip = Join-Path $installerStage 'payload.zip'
 $installerProject = Join-Path $PSScriptRoot 'DeepSeekPeakWarner.Setup\DeepSeekPeakWarner.Setup.csproj'
 $installerPublishDir = Join-Path $installerStage 'publish'
+
+[xml]$projectXml = Get-Content -Raw $appProject
+$Version = @($projectXml.Project.PropertyGroup.Version | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) | Select-Object -First 1
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Could not read Version from $appProject."
+}
+$Version = $Version.Trim()
+Write-Host "Version from csproj: $Version"
 
 if (Test-Path $installerStage) {
     Remove-Item -Recurse -Force $installerStage
@@ -20,7 +28,7 @@ if (Test-Path $installerStage) {
 New-Item -ItemType Directory -Force -Path $installerStage | Out-Null
 
 Write-Host 'Publishing application...'
-dotnet publish (Join-Path $repoRoot 'DeepSeekPeakWarner.csproj') `
+dotnet publish $appProject `
     -c $Configuration `
     -r win-x64 `
     --self-contained true `
@@ -46,6 +54,7 @@ dotnet publish $installerProject `
     -p:PublishSingleFile=true `
     -p:EnableCompressionInSingleFile=true `
     -p:PayloadZipPath=$payloadZip `
+    -p:InstallerVersion=$Version `
     -o $installerPublishDir
 if ($LASTEXITCODE -ne 0) {
     throw 'Installer publish failed.'

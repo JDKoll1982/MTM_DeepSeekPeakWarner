@@ -10,8 +10,23 @@ namespace DeepSeekPeakWarner.Setup;
 internal static class Program
 {
     public const string AppName = "DeepSeek Peak Warner";
-    public const string AppVersion = "1.0.0";
     public const string Publisher = "JDKoll1982";
+
+    public static string AppVersion { get; } = ReadVersion();
+
+    private static string ReadVersion()
+    {
+        Assembly assembly = typeof(Program).Assembly;
+        string? informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            int metadataSeparator = informational.IndexOf('+');
+            return metadataSeparator >= 0 ? informational[..metadataSeparator] : informational;
+        }
+
+        Version? version = assembly.GetName().Version;
+        return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+    }
 
     private const string PayloadResourceName = "DeepSeekPeakWarner.payload.zip";
     private const string UninstallResourceName = "DeepSeekPeakWarner.Uninstall.ps1";
