@@ -15,6 +15,12 @@ English.
   Balance page.
 - Lets you edit expensive pricing windows in UTC, with defaults 01:00–04:00 and 06:00–10:00 UTC,
   Monday–Friday.
+- Lets you pick the watched app with **Browse…** (an `.exe` path is reverse-truncated in the field
+  with the full path in the tooltip), or type a plain process name such as `Code`.
+- Remembers an auto-select top-up amount ($2–$500, default $20) for the Add money button. The
+  DeepSeek top-up page has no documented preselect parameter, so the amount is sent as an
+  `?amount=` hint and also copied to the clipboard for quick entry.
+- Shows shimmer placeholders from DevWinUI while balance and usage data are loading.
 - Keeps per-user settings in `%LOCALAPPDATA%\DeepSeekPeakWarner\settings.json`.
 
 ## Data Sources and Privacy
