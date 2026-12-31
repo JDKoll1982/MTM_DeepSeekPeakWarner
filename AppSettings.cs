@@ -64,6 +64,8 @@ public sealed class AppSettings
     public const string CloseBehaviorAsk = "Ask";
     public const string CloseBehaviorKeepInTray = "KeepInTray";
     public const string CloseBehaviorCloseEntirely = "CloseEntirely";
+    public static readonly int[] TopUpAmounts = [2, 5, 10, 20, 50, 100, 500];
+    public const int DefaultTopUpAmountUsd = 20;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -86,6 +88,7 @@ public sealed class AppSettings
     public int CheckMoneyEveryMinutes { get; set; } = 5;
     public bool ShowBalanceInTrayTip { get; set; } = true;
     public string CloseBehavior { get; set; } = CloseBehaviorAsk;
+    public int AutoTopUpAmountUsd { get; set; } = DefaultTopUpAmountUsd;
 
     public static string SettingsDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeepSeekPeakWarner");
@@ -146,6 +149,7 @@ public sealed class AppSettings
         CloseBehavior = CloseBehavior is CloseBehaviorAsk or CloseBehaviorKeepInTray or CloseBehaviorCloseEntirely
             ? CloseBehavior
             : CloseBehaviorAsk;
+        AutoTopUpAmountUsd = NormalizeTopUpAmount(AutoTopUpAmountUsd);
         WatchedProcessName = NormalizeProcessName(WatchedProcessName);
         PeakWindows ??= CreateDefaultPeakWindows();
 
@@ -249,14 +253,46 @@ public sealed class AppSettings
         return true;
     }
 
+    public static int NormalizeTopUpAmount(int amount) =>
+        TopUpAmounts.Contains(amount) ? amount : DefaultTopUpAmountUsd;
+
+    public static bool LooksLikePath(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && (value.Contains('\\') || value.Contains('/') || value.Contains(':'));
+
     public static string NormalizeProcessName(string? processName)
     {
-        string value = (processName ?? string.Empty).Trim();
+        string value = (processName ?? string.Empty).Trim().Trim('"').Trim();
+        if (LooksLikePath(value))
+        {
+            return value;
+        }
+
         if (value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
             value = value[..^4].Trim();
         }
 
         return value;
+    }
+
+    /// <summary>Process name used for lookup; full exe paths resolve to their file name without extension.</summary>
+    public static string GetProcessLookupName(string? watchedProcess)
+    {
+        string value = NormalizeProcessName(watchedProcess);
+        if (!LooksLikePath(value))
+        {
+            return value;
+        }
+
+        try
+        {
+            string fileName = Path.GetFileNameWithoutExtension(value.TrimEnd('\\', '/'));
+            return string.IsNullOrWhiteSpace(fileName) ? string.Empty : fileName;
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 }

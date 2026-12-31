@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:DeepSeekPeakWarner"
+    xmlns:dev="using:DevWinUI"
     xmlns:tb="using:H.NotifyIcon"
     Title="DeepSeek Peak Warner">
 
@@ -143,7 +144,7 @@
         <Grid Grid.Row="0" Grid.ColumnSpan="2" Background="{ThemeResource TitleBarBrush}">
             <TitleBar x:Name="AppTitleBar" Background="Transparent" Foreground="White" IsBackButtonVisible="False" IsPaneToggleButtonVisible="False" AutoRefreshDragRegions="True">
                 <TitleBar.LeftHeader>
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="16,0,0,0">
                         <Border Width="32" Height="32" CornerRadius="16" BorderBrush="#FFE0A93B" BorderThickness="2" Background="#FF10263A" Padding="3">
                             <Image Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" />
                         </Border>
@@ -477,6 +478,7 @@
                                 </Grid>
 
                                 <TextBlock x:Name="TodaySpendEmptyText" Grid.Row="1" Text="No spending recorded yet today." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
+
                                 <TextBlock x:Name="TodaySpendNoteText" Grid.Row="2" Text="" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
                             </Grid>
                         </Border>
@@ -538,6 +540,7 @@
                             </Grid.RowDefinitions>
 
                             <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource CardStyle}">
+                                <Grid>
                                     <StackPanel Spacing="10">
                                         <TextBlock Text="Money left" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
                                         <TextBlock x:Name="MoneyLeftText" Text="—" FontSize="40" FontWeight="Bold" Foreground="{ThemeResource TealBrush}" HorizontalAlignment="Center" />
@@ -551,27 +554,145 @@
                                             <Border x:Name="BalanceBarFill" Height="10" CornerRadius="5" Background="{ThemeResource TealBrush}" HorizontalAlignment="Left" Width="0" />
                                         </Grid>
                                         <TextBlock x:Name="BalanceBarCaption" Text="Compared to a $20 top-up" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
-                                </StackPanel>
+                                    </StackPanel>
+
+                                    <Grid x:Name="MoneyLeftShimmer" Background="{ThemeResource CardBackgroundBrush}" Visibility="Collapsed" RowSpacing="10" Padding="0,2,0,2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <dev:Shimmer Width="88" Height="18" HorizontalAlignment="Left" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="1" Width="170" Height="44" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="2" Width="230" Height="13" HorizontalAlignment="Center" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="3" Width="190" Height="13" HorizontalAlignment="Center" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="4" Height="1" MinHeight="1" HorizontalAlignment="Stretch" CornerRadius="0" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="5" Width="210" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="6" Width="230" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="7" Height="10" MinHeight="10" HorizontalAlignment="Stretch" CornerRadius="5" Margin="0,8,0,0" IsActive="True" />
+                                        <dev:Shimmer Grid.Row="8" Width="150" Height="11" HorizontalAlignment="Left" IsActive="True" />
+                                    </Grid>
+                                </Grid>
                             </Border>
 
                             <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardStyle}">
-                                <StackPanel Spacing="10">
-                                    <TextBlock Text="Recent changes" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
-                                    <TextBlock x:Name="RecentChangesEmptyText" Text="No balance changes recorded yet." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
-                                    <StackPanel x:Name="RecentChangesPanel" Spacing="0" />
-                                </StackPanel>
+                                <Grid>
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="Recent changes" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
+                                        <TextBlock x:Name="RecentChangesEmptyText" Text="No balance changes recorded yet." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                        <StackPanel x:Name="RecentChangesPanel" Spacing="0" />
+                                    </StackPanel>
+
+                                    <Grid x:Name="RecentChangesShimmer" Background="{ThemeResource CardBackgroundBrush}" Visibility="Collapsed" RowSpacing="14" Padding="0,2,0,2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <dev:Shimmer Width="160" Height="18" HorizontalAlignment="Left" IsActive="True" />
+                                        <Grid Grid.Row="1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="170" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="56" Height="13" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="150" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="48" Height="13" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="182" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="52" Height="13" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="158" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="44" Height="13" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="5">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="164" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="50" Height="13" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="146" Height="13" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="46" Height="13" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
                             </Border>
 
                             <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource CardStyle}">
+                                <Grid>
                                     <StackPanel Spacing="8">
                                         <TextBlock x:Name="SpendingTitle" Text="Spending — last 7 days" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
                                         <TextBlock x:Name="SpendingEmptyText" Text="No spending recorded yet. Spend data appears after a few balance checks." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,20,0,20" />
                                         <Grid x:Name="SpendingChartHost" Height="175" Margin="0,8,0,0" />
                                         <TextBlock x:Name="SpendingTotalText" Text="Total: $0.00" FontSize="15" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" Margin="0,4,0,0" />
                                     </StackPanel>
-                                </Border>
+
+                                    <Grid x:Name="SpendingShimmer" Background="{ThemeResource CardBackgroundBrush}" Visibility="Collapsed" RowSpacing="10" Padding="0,2,0,2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <dev:Shimmer Width="210" Height="18" HorizontalAlignment="Left" IsActive="True" />
+                                        <Grid Grid.Row="1" Height="175" Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="24" Height="34" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="24" Height="52" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="2" Width="24" Height="30" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="3" Width="24" Height="82" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="4" Width="24" Height="58" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="5" Width="24" Height="104" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="6" Width="24" Height="122" CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" IsActive="True" />
+                                        </Grid>
+                                        <dev:Shimmer Grid.Row="2" Width="130" Height="16" HorizontalAlignment="Left" IsActive="True" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
 
                             <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardStyle}">
+                                <Grid>
                                     <StackPanel Spacing="10">
                                         <TextBlock x:Name="ModelsTitle" Text="Models you used — last 7 days" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
                                         <TextBlock x:Name="ModelsStateText" Text="No session token yet. Add one in Settings to see your models." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
@@ -592,6 +713,61 @@
                                             <TextBlock x:Name="ModelsSummaryText" Text="" FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
                                         </StackPanel>
                                     </StackPanel>
+
+                                    <Grid x:Name="ModelsShimmer" Background="{ThemeResource CardBackgroundBrush}" Visibility="Collapsed" RowSpacing="12" Padding="0,2,0,2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <dev:Shimmer Width="230" Height="18" HorizontalAlignment="Left" IsActive="True" />
+                                        <Grid Grid.Row="1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <dev:Shimmer Width="54" Height="12" HorizontalAlignment="Left" IsActive="True" />
+                                            <dev:Shimmer Grid.Column="1" Width="70" Height="12" HorizontalAlignment="Right" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="5">
+                                                <dev:Shimmer Width="132" Height="14" HorizontalAlignment="Left" IsActive="True" />
+                                                <dev:Shimmer Width="96" Height="11" HorizontalAlignment="Left" IsActive="True" />
+                                            </StackPanel>
+                                            <dev:Shimmer Grid.Column="1" Width="48" Height="13" HorizontalAlignment="Right" VerticalAlignment="Center" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="5">
+                                                <dev:Shimmer Width="112" Height="14" HorizontalAlignment="Left" IsActive="True" />
+                                                <dev:Shimmer Width="84" Height="11" HorizontalAlignment="Left" IsActive="True" />
+                                            </StackPanel>
+                                            <dev:Shimmer Grid.Column="1" Width="40" Height="13" HorizontalAlignment="Right" VerticalAlignment="Center" IsActive="True" />
+                                        </Grid>
+                                        <Grid Grid.Row="4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="5">
+                                                <dev:Shimmer Width="120" Height="14" HorizontalAlignment="Left" IsActive="True" />
+                                                <dev:Shimmer Width="88" Height="11" HorizontalAlignment="Left" IsActive="True" />
+                                            </StackPanel>
+                                            <dev:Shimmer Grid.Column="1" Width="44" Height="13" HorizontalAlignment="Right" VerticalAlignment="Center" IsActive="True" />
+                                        </Grid>
+                                        <dev:Shimmer Grid.Row="5" Width="170" Height="12" HorizontalAlignment="Left" IsActive="True" />
+                                    </Grid>
+                                </Grid>
                             </Border>
                         </Grid>
                     </Grid>
@@ -697,6 +873,7 @@
                                             <RowDefinition Height="*" />
                                             <RowDefinition Height="*" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
 
                                         <Border Grid.Row="0" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,8">
@@ -727,22 +904,34 @@
                                             </Grid>
                                         </Border>
 
-                                        <Grid Grid.Row="2" ColumnSpacing="16" Margin="0,10,0,0" VerticalAlignment="Center">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
+                                        <Border Grid.Row="2" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,8">
                                             <StackPanel Spacing="4">
                                                 <TextBlock Text="App to watch" Style="{StaticResource SettingsRowLabelStyle}" />
-                                                <TextBox x:Name="ProcessNameBox" PlaceholderText="Code" />
-                                                <TextBlock Text="Process name, for example Code." Style="{StaticResource SettingsHelperStyle}" />
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox x:Name="ProcessNameBox" PlaceholderText="Code or pick an .exe" GotFocus="OnProcessNameBoxGotFocus" LostFocus="OnProcessNameBoxLostFocus" SizeChanged="OnProcessNameBoxSizeChanged" />
+                                                    <Button x:Name="BrowseProcessButton" Grid.Column="1" Content="Browse…" Style="{StaticResource FooterButtonStyle}" Padding="14,7" Click="OnBrowseProcessClicked" AutomationProperties.Name="Browse for the app to watch" />
+                                                </Grid>
+                                                <TextBlock Text="Type a process name like Code, or pick an .exe file." Style="{StaticResource SettingsHelperStyle}" />
                                             </StackPanel>
-                                            <StackPanel Grid.Column="1" Spacing="4">
-                                                <TextBlock Text="Wait between warnings (min)" Style="{StaticResource SettingsRowLabelStyle}" />
-                                                <TextBox x:Name="CooldownBox" />
-                                                <TextBlock Text="Minimum minutes between repeated warnings." Style="{StaticResource SettingsHelperStyle}" />
-                                            </StackPanel>
-                                        </Grid>
+                                        </Border>
+
+                                        <Border Grid.Row="3" Padding="0,8,0,0">
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="Wait between warnings (min)" Style="{StaticResource SettingsRowLabelStyle}" />
+                                                    <TextBlock Text="Minimum whole minutes between repeated warnings." Style="{StaticResource SettingsHelperStyle}" />
+                                                </StackPanel>
+                                                <NumberBox Grid.Column="1" x:Name="CooldownBox" Width="110" Minimum="1" Maximum="1440" SpinButtonPlacementMode="Hidden" VerticalAlignment="Center" AutomationProperties.Name="Wait between warnings in minutes" />
+                                            </Grid>
+                                        </Border>
                                     </Grid>
                                 </Grid>
                             </Border>
@@ -784,7 +973,7 @@
                                                     <TextBlock Text="Check pricing every (seconds)" Style="{StaticResource SettingsRowLabelStyle}" />
                                                     <TextBlock Text="How often peak pricing is checked." Style="{StaticResource SettingsHelperStyle}" />
                                                 </StackPanel>
-                                                <TextBox Grid.Column="1" x:Name="IntervalBox" Width="110" VerticalAlignment="Center" />
+                                                <NumberBox Grid.Column="1" x:Name="IntervalBox" Width="110" Minimum="5" Maximum="3600" SpinButtonPlacementMode="Hidden" VerticalAlignment="Center" AutomationProperties.Name="Check pricing every in seconds" />
                                             </Grid>
                                         </Border>
 
@@ -802,11 +991,26 @@
                                             </Grid>
                                         </Border>
 
-                                        <Border Grid.Row="2" Margin="0,10,0,0" Background="{ThemeResource AppBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" VerticalAlignment="Bottom">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="Tray menu: Top up · Refresh" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}" />
-                                                <TextBlock Text="Top up and Refresh are always available from the tray icon." Style="{StaticResource SettingsHelperStyle}" />
-                                            </StackPanel>
+                                        <Border Grid.Row="2" Padding="0,8,0,0">
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="Auto-select top-up amount" Style="{StaticResource SettingsRowLabelStyle}" />
+                                                    <TextBlock Text="Used when Add money opens the DeepSeek top-up page." Style="{StaticResource SettingsHelperStyle}" />
+                                                </StackPanel>
+                                                <ComboBox Grid.Column="1" x:Name="AutoTopUpAmountCombo" Width="110" VerticalAlignment="Center" AutomationProperties.Name="Auto-select top-up amount">
+                                                    <ComboBoxItem Content="$2" Tag="2" />
+                                                    <ComboBoxItem Content="$5" Tag="5" />
+                                                    <ComboBoxItem Content="$10" Tag="10" />
+                                                    <ComboBoxItem Content="$20" Tag="20" />
+                                                    <ComboBoxItem Content="$50" Tag="50" />
+                                                    <ComboBoxItem Content="$100" Tag="100" />
+                                                    <ComboBoxItem Content="$500" Tag="500" />
+                                                </ComboBox>
+                                            </Grid>
                                         </Border>
                                     </Grid>
                                 </Grid>
@@ -884,13 +1088,13 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Spacing="4">
                                                 <TextBlock Text="Alert me below ($)" Style="{StaticResource SettingsRowLabelStyle}" />
-                                                <TextBox x:Name="AlertBelowBox" />
-                                                <TextBlock Text="Warn me when the balance drops below this." Style="{StaticResource SettingsHelperStyle}" />
+                                                <NumberBox x:Name="AlertBelowBox" Minimum="0" Maximum="100000" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Alert me below in dollars" />
+                                                <TextBlock Text="Warn me when the balance drops below this. Cents allowed." Style="{StaticResource SettingsHelperStyle}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Spacing="4">
                                                 <TextBlock Text="Check money every (min)" Style="{StaticResource SettingsRowLabelStyle}" />
-                                                <TextBox x:Name="CheckMoneyBox" />
-                                                <TextBlock Text="How often the balance is refreshed." Style="{StaticResource SettingsHelperStyle}" />
+                                                <NumberBox x:Name="CheckMoneyBox" Minimum="1" Maximum="1440" SpinButtonPlacementMode="Hidden" AutomationProperties.Name="Check money every in minutes" />
+                                                <TextBlock Text="How often the balance is refreshed. Whole minutes only." Style="{StaticResource SettingsHelperStyle}" />
                                             </StackPanel>
                                         </Grid>
                                     </Grid>

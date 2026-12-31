@@ -39,6 +39,13 @@ public static class Service_DeepSeekBalance
 
     public static string TopUpUrl => "https://platform.deepseek.com/top_up";
 
+    /// <summary>
+    /// The DeepSeek top-up page does not document a preselect parameter, so the amount is passed as a
+    /// best-effort query hint (ignored by the site when unsupported) while the app also copies the
+    /// amount to the clipboard for one-paste entry.
+    /// </summary>
+    public static string GetTopUpUrl(int amountUsd) => $"{TopUpUrl}?amount={amountUsd}";
+
     public static async Task<BalanceResult> GetBalanceAsync(string? apiKey, CancellationToken cancellationToken = default)
     {
         string key = (apiKey ?? string.Empty).Trim();

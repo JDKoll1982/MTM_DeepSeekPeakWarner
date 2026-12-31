@@ -30,6 +30,7 @@ public sealed partial class MainWindow
         new() { Glyph = "\uE7E8", Title = "Start hidden in tray", Category = "Setting", Keywords = "startup minimize hidden tray", Kind = "Setting", Target = "StartMinimizedToggle" },
         new() { Glyph = "\uE7E8", Title = "Start with Windows", Category = "Setting", Keywords = "startup windows login automatic", Kind = "Setting", Target = "StartupToggle" },
         new() { Glyph = "\uE711", Title = "When I close the window", Category = "Setting", Keywords = "close behavior ask keep in tray close entirely", Kind = "Setting", Target = "CloseBehaviorCombo" },
+        new() { Glyph = "\uE8C7", Title = "Auto-select top-up amount", Category = "Setting", Keywords = "top up add money amount preset", Kind = "Setting", Target = "AutoTopUpAmountCombo" },
 
         new() { Glyph = "\uE710", Title = "Add money", Category = "Action", Keywords = "top up topup pay platform", Kind = "Action", Target = "AddMoney" },
         new() { Glyph = "\uE72C", Title = "Refresh balance", Category = "Action", Keywords = "balance refresh reload update", Kind = "Action", Target = "RefreshBalance" },
@@ -269,7 +270,7 @@ public sealed partial class MainWindow
         switch (action)
         {
             case "AddMoney":
-                OpenUrl(Service_DeepSeekBalance.TopUpUrl);
+                OpenTopUpPage();
                 break;
             case "RefreshBalance":
                 _ = RefreshAllAsync();
@@ -309,6 +310,7 @@ public sealed partial class MainWindow
             "StartMinimizedToggle" => StartMinimizedToggle,
             "StartupToggle" => StartupToggle,
             "CloseBehaviorCombo" => CloseBehaviorCombo,
+            "AutoTopUpAmountCombo" => AutoTopUpAmountCombo,
             _ => null,
         };
 

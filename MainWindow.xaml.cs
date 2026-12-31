@@ -38,6 +38,8 @@ public sealed partial class MainWindow : Window
     private DateTimeOffset? _lastBalanceCheck;
     private UsageResult? _usage;
     private bool _usageLoading;
+    private bool _balanceLoading;
+    private int _balanceRequestVersion;
     private int _usageRequestVersion;
     private DateRange _usageRange;
     private bool _usageRangeSet;
@@ -58,6 +60,7 @@ public sealed partial class MainWindow : Window
     {
         ShowWindowCommand = new RelayCommand(ShowWindow);
         InitializeComponent();
+        InitializeNumberBoxes();
         HookNavButtons();
         InitializeSearch();
         ConfigureTitleBar();
@@ -667,7 +670,24 @@ public sealed partial class MainWindow : Window
 
     private async void OnTrayRefreshClicked(object sender, RoutedEventArgs e) => await RefreshAllAsync();
 
-    private void OnAddMoneyClicked(object sender, RoutedEventArgs e) => OpenUrl(Service_DeepSeekBalance.TopUpUrl);
+    private void OnAddMoneyClicked(object sender, RoutedEventArgs e) => OpenTopUpPage();
+
+    private void OpenTopUpPage()
+    {
+        int amount = AppSettings.NormalizeTopUpAmount(_settings.AutoTopUpAmountUsd);
+        try
+        {
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        }
+        catch
+        {
+            // Clipboard access is best effort; the top-up page still opens.
+        }
+
+        OpenUrl(Service_DeepSeekBalance.GetTopUpUrl(amount));
+    }
 
     private void OnMyApiKeysClicked(object sender, RoutedEventArgs e) => OpenUrl(Service_DeepSeekUsage.ApiKeysUrl);
 
@@ -726,7 +746,7 @@ public sealed partial class MainWindow : Window
 
     private static bool IsProcessRunning(string processName)
     {
-        string name = AppSettings.NormalizeProcessName(processName);
+        string name = AppSettings.GetProcessLookupName(processName);
         if (string.IsNullOrWhiteSpace(name))
         {
             return false;
@@ -748,7 +768,7 @@ public sealed partial class MainWindow : Window
 
     private static string GetProcessLabel(string processName)
     {
-        string name = AppSettings.NormalizeProcessName(processName);
+        string name = AppSettings.GetProcessLookupName(processName);
         return name.Equals("Code", StringComparison.OrdinalIgnoreCase) ? "VS Code" : name;
     }
 
