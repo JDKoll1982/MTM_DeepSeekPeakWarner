@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DeepSeekPeakWarner-Setup</AssemblyName>
+    <RootNamespace>DeepSeekPeakWarner.Setup</RootNamespace>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>..\..\Assets\AppIcon.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Uninstall.ps1" LogicalName="DeepSeekPeakWarner.Uninstall.ps1" />
+    <EmbeddedResource Include="$(PayloadZipPath)" LogicalName="DeepSeekPeakWarner.payload.zip" Condition="'$(PayloadZipPath)' != '' and Exists('$(PayloadZipPath)')" />
+  </ItemGroup>
+
+  <Target Name="EnsurePayloadZip" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(PayloadZipPath)' == '' or !Exists('$(PayloadZipPath)')" Text="PayloadZipPath must point to the published application zip. Run installer/Build-Installer.ps1." />
+  </Target>
+</Project>
