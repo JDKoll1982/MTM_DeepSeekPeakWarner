@@ -22,6 +22,7 @@ public sealed partial class MainWindow
         CheckMoneyBox.Text = _settings.CheckMoneyEveryMinutes.ToString(CultureInfo.InvariantCulture);
         StartMinimizedToggle.IsOn = _settings.StartMinimizedToTray;
         StartupToggle.IsOn = _settings.StartWithWindows;
+        UpdateCloseBehaviorCombo();
 
         _apiKeyMask = SecretProtector.Mask(SecretProtector.Unprotect(_settings.ApiKeyProtected));
         _sessionTokenMask = SecretProtector.Mask(SecretProtector.Unprotect(_settings.SessionTokenProtected));
@@ -108,6 +109,7 @@ public sealed partial class MainWindow
             AlertBelowUsd = alertBelow,
             CheckMoneyEveryMinutes = checkMoney,
             ShowBalanceInTrayTip = ShowBalanceTrayToggle.IsOn,
+            CloseBehavior = SelectedCloseBehavior(),
         };
 
         string apiText = ApiKeyBox.Text ?? string.Empty;
@@ -159,6 +161,14 @@ public sealed partial class MainWindow
         SettingsStatusText.Foreground = (Brush)Application.Current.Resources["RedBrush"];
         SettingsStatusText.Text = message;
         SettingsStatusText.TextWrapping = TextWrapping.Wrap;
+    }
+
+    private string SelectedCloseBehavior()
+    {
+        string? tag = (CloseBehaviorCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        return tag is AppSettings.CloseBehaviorKeepInTray or AppSettings.CloseBehaviorCloseEntirely
+            ? tag
+            : AppSettings.CloseBehaviorAsk;
     }
 
     private static PeakWindow CloneWindow(PeakWindow window) => new()

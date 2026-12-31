@@ -72,6 +72,29 @@
                 <Setter Property="Background" Value="{ThemeResource TealSoftBrush}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
+            <Style x:Key="AboutCloseButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{ThemeResource TealBrush}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="24,8" />
+                <Setter Property="MinWidth" Value="110" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+            </Style>
+            <Style x:Key="AboutRowLabelStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="AboutRowValueStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource SecondaryTextBrush}" />
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
         </Grid.Resources>
 
         <Grid.ColumnDefinitions>
@@ -727,6 +750,7 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="*" />
                                             <RowDefinition Height="*" />
+                                            <RowDefinition Height="*" />
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
 
@@ -758,7 +782,25 @@
                                             </Grid>
                                         </Border>
 
-                                        <Border Grid.Row="2" Margin="0,10,0,0" Background="{ThemeResource AppBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" VerticalAlignment="Bottom">
+                                        <Border Grid.Row="2" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,8">
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="When I close the window" Style="{StaticResource SettingsRowLabelStyle}" />
+                                                    <TextBlock Text="Choose what the close button does. Tray Exit still quits fully." Style="{StaticResource SettingsHelperStyle}" />
+                                                </StackPanel>
+                                                <ComboBox Grid.Column="1" x:Name="CloseBehaviorCombo" Width="170" VerticalAlignment="Center">
+                                                    <ComboBoxItem Content="Ask me" Tag="Ask" />
+                                                    <ComboBoxItem Content="Keep running in tray" Tag="KeepInTray" />
+                                                    <ComboBoxItem Content="Close entirely" Tag="CloseEntirely" />
+                                                </ComboBox>
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Grid.Row="3" Margin="0,10,0,0" Background="{ThemeResource AppBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" VerticalAlignment="Bottom">
                                             <StackPanel Spacing="3">
                                                 <TextBlock Text="Settings saved in" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
                                                 <TextBlock Text="%LOCALAPPDATA%\DeepSeekPeakWarner\settings.json" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
@@ -796,10 +838,122 @@
                     </StackPanel>
 
                     <StackPanel x:Name="SettingsFooter" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Visibility="Collapsed">
+                        <Button Content="About" Style="{StaticResource FooterButtonStyle}" Click="OnAboutClicked" />
                         <Button Content="Save" Style="{StaticResource PrimaryButtonStyle}" Click="OnSaveSettingsClicked" />
                     </StackPanel>
                 </Grid>
             </Border>
         </Grid>
+
+        <ContentDialog
+            x:Name="CloseChoiceDialog"
+            Grid.ColumnSpan="2"
+            Title="Keep running in tray?"
+            PrimaryButtonText="Keep in tray"
+            SecondaryButtonText="Close entirely"
+            CloseButtonText="Cancel"
+            DefaultButton="Primary"
+            Background="{ThemeResource CardBackgroundBrush}">
+            <StackPanel Width="400" Spacing="10">
+                <TextBlock Text="Keep DeepSeek Peak Warner running in the tray so it can keep watching for peak pricing?" TextWrapping="Wrap" FontSize="13" Foreground="{ThemeResource PrimaryTextBrush}" />
+                <CheckBox x:Name="RememberCloseChoiceCheckBox" Content="Remember my choice" />
+                <TextBlock Text="You can change this later in Settings." FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+            </StackPanel>
+        </ContentDialog>
+
+        <ContentDialog
+            x:Name="AboutDialog"
+            Grid.ColumnSpan="2"
+            CloseButtonText="Close"
+            DefaultButton="Close"
+            CloseButtonStyle="{StaticResource AboutCloseButtonStyle}"
+            Background="{ThemeResource CardBackgroundBrush}">
+            <StackPanel Width="490" Spacing="14">
+                <StackPanel HorizontalAlignment="Center" Spacing="2">
+                    <Image Width="72" Height="72" Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                    <TextBlock Text="DeepSeek Peak Warner" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="AboutVersionText" Text="Version" FontSize="13" Foreground="{ThemeResource TealBrush}" HorizontalAlignment="Center" />
+                    <TextBlock FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap">
+                        <Run Text="by John Koll · " />
+                        <Hyperlink NavigateUri="https://mantoolmfg.com/" Foreground="{ThemeResource TealBrush}">Manitowoc Tool and Manufacturing LLC</Hyperlink>
+                        <Run Text=" (MTM)" />
+                    </TextBlock>
+                    <TextBlock Text="Copyright © 2026 Manitowoc Tool and Manufacturing LLC" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <TextBlock Text="Warns you when VS Code is open during DeepSeek expensive pricing, and shows your money left, spending, and models used." TextWrapping="Wrap" TextAlignment="Center" FontSize="13" Foreground="{ThemeResource PrimaryTextBrush}" Margin="0,2,0,2" />
+
+                <StackPanel Spacing="0">
+                    <Border BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,1,0,1" Padding="0,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Expensive times" Style="{StaticResource AboutRowLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="01:00–04:00 and 06:00–10:00 UTC, Mon–Fri" Style="{StaticResource AboutRowValueStyle}" />
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Money left" Style="{StaticResource AboutRowLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="Official DeepSeek balance API" Style="{StaticResource AboutRowValueStyle}" />
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Models used" Style="{StaticResource AboutRowLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="Platform session token (may expire)" Style="{StaticResource AboutRowValueStyle}" />
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Your keys" Style="{StaticResource AboutRowLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="Encrypted on this PC, sent only to DeepSeek" Style="{StaticResource AboutRowValueStyle}" />
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Settings" Style="{StaticResource AboutRowLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="%LOCALAPPDATA%\DeepSeekPeakWarner\settings.json" Style="{StaticResource AboutRowValueStyle}" />
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="GitHub" Style="{StaticResource AboutRowLabelStyle}" />
+                            <TextBlock Grid.Column="1" Text="JDKoll1982" Style="{StaticResource AboutRowValueStyle}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button Content="Open GitHub" Style="{StaticResource FooterButtonStyle}" Click="OnOpenGitHubClicked" />
+                    <Button Content="Add money" Style="{StaticResource FooterButtonStyle}" Click="OnAddMoneyClicked" />
+                    <Button Content="View usage" Style="{StaticResource FooterButtonStyle}" Click="OnOpenWebsiteUsageClicked" />
+                </StackPanel>
+
+                <TextBlock Text="Built with WinUI 3 and .NET." FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" />
+            </StackPanel>
+        </ContentDialog>
     </Grid>
 </Window>

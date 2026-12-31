@@ -100,6 +100,7 @@ public sealed partial class MainWindow
             AlertBelowUsd = _settings.AlertBelowUsd,
             CheckMoneyEveryMinutes = _settings.CheckMoneyEveryMinutes,
             ShowBalanceInTrayTip = _settings.ShowBalanceInTrayTip,
+            CloseBehavior = _settings.CloseBehavior,
         };
 
         if (!candidate.TryValidate(out string error))

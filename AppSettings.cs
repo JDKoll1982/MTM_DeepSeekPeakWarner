@@ -61,6 +61,10 @@ public sealed class PeakWindow
 
 public sealed class AppSettings
 {
+    public const string CloseBehaviorAsk = "Ask";
+    public const string CloseBehaviorKeepInTray = "KeepInTray";
+    public const string CloseBehaviorCloseEntirely = "CloseEntirely";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -81,6 +85,7 @@ public sealed class AppSettings
     public double AlertBelowUsd { get; set; } = 5;
     public int CheckMoneyEveryMinutes { get; set; } = 5;
     public bool ShowBalanceInTrayTip { get; set; } = true;
+    public string CloseBehavior { get; set; } = CloseBehaviorAsk;
 
     public static string SettingsDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeepSeekPeakWarner");
@@ -138,6 +143,9 @@ public sealed class AppSettings
             : Math.Clamp(AlertBelowUsd, 0, 100000);
         ApiKeyProtected ??= string.Empty;
         SessionTokenProtected ??= string.Empty;
+        CloseBehavior = CloseBehavior is CloseBehaviorAsk or CloseBehaviorKeepInTray or CloseBehaviorCloseEntirely
+            ? CloseBehavior
+            : CloseBehaviorAsk;
         WatchedProcessName = NormalizeProcessName(WatchedProcessName);
         PeakWindows ??= CreateDefaultPeakWindows();
 

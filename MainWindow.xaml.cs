@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
     private DateTime _lastWarned = DateTime.MinValue;
     private DateTime _lastLowBalanceWarning = DateTime.MinValue;
     private bool _exiting;
+    private bool _closeDialogOpen;
     private bool? _currentPeakState;
     private string _currentPage = "Dashboard";
 
@@ -105,13 +106,102 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (!_exiting)
+        if (_exiting)
         {
-            args.Cancel = true;
+            return;
+        }
+
+        args.Cancel = true;
+        if (_closeDialogOpen)
+        {
+            return;
+        }
+
+        if (_settings.CloseBehavior == AppSettings.CloseBehaviorKeepInTray)
+        {
+            AppWindow.Hide();
+            return;
+        }
+
+        if (_settings.CloseBehavior == AppSettings.CloseBehaviorCloseEntirely)
+        {
+            ExitApplication();
+            return;
+        }
+
+        _closeDialogOpen = true;
+        RememberCloseChoiceCheckBox.IsChecked = false;
+        CloseChoiceDialog.XamlRoot = RootGrid.XamlRoot;
+        ContentDialogResult result;
+        try
+        {
+            result = await CloseChoiceDialog.ShowAsync();
+        }
+        finally
+        {
+            _closeDialogOpen = false;
+        }
+
+        bool remember = RememberCloseChoiceCheckBox.IsChecked == true;
+        if (result == ContentDialogResult.Primary)
+        {
+            if (remember)
+            {
+                SaveCloseBehavior(AppSettings.CloseBehaviorKeepInTray);
+            }
+
             AppWindow.Hide();
         }
+        else if (result == ContentDialogResult.Secondary)
+        {
+            if (remember)
+            {
+                SaveCloseBehavior(AppSettings.CloseBehaviorCloseEntirely);
+            }
+
+            ExitApplication();
+        }
+    }
+
+    private void SaveCloseBehavior(string behavior)
+    {
+        _settings.CloseBehavior = behavior;
+        try
+        {
+            _settings.Save();
+        }
+        catch
+        {
+            // The dialog choice still applies for this session if saving fails.
+        }
+
+        UpdateCloseBehaviorCombo();
+    }
+
+    private void UpdateCloseBehaviorCombo()
+    {
+        if (CloseBehaviorCombo is null)
+        {
+            return;
+        }
+
+        CloseBehaviorCombo.SelectedIndex = _settings.CloseBehavior switch
+        {
+            AppSettings.CloseBehaviorKeepInTray => 1,
+            AppSettings.CloseBehaviorCloseEntirely => 2,
+            _ => 0,
+        };
+    }
+
+    private void ExitApplication()
+    {
+        _exiting = true;
+        _timer.Stop();
+        _moneyTimer.Stop();
+        TrayIcon.Dispose();
+        Close();
     }
 
     private void ApplyRuntimeSettings()
@@ -516,14 +606,7 @@ public sealed partial class MainWindow : Window
 
     private void OnShowClicked(object sender, RoutedEventArgs e) => ShowWindow();
 
-    private void OnExitClicked(object sender, RoutedEventArgs e)
-    {
-        _exiting = true;
-        _timer.Stop();
-        _moneyTimer.Stop();
-        TrayIcon.Dispose();
-        Close();
-    }
+    private void OnExitClicked(object sender, RoutedEventArgs e) => ExitApplication();
 
     private static void OpenUrl(string url)
     {
