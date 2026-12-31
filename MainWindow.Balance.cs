@@ -9,6 +9,7 @@ public sealed partial class MainWindow
 {
     private async Task RefreshBalanceAsync()
     {
+        int requestVersion = ++_balanceRequestVersion;
         string apiKey = SecretProtector.Unprotect(_settings.ApiKeyProtected);
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -16,13 +17,23 @@ public sealed partial class MainWindow
             _balanceStatus = BalanceStatus.NoKey;
             _balanceMessage = "Add your API key in Settings to see your balance.";
             _lastBalanceCheck = null;
+            _balanceLoading = false;
             UpdateBalancePage();
             UpdateDashboardBalance();
             Check();
             return;
         }
 
+        _balanceLoading = true;
+        UpdateBalancePage();
+        UpdateDashboardBalance();
         BalanceResult result = await Service_DeepSeekBalance.GetBalanceAsync(apiKey);
+        if (requestVersion != _balanceRequestVersion)
+        {
+            return;
+        }
+
+        _balanceLoading = false;
         _lastBalanceCheck = DateTimeOffset.Now;
         if (result.Status == BalanceStatus.Success && result.Snapshot is not null)
         {
@@ -388,16 +399,41 @@ public sealed partial class MainWindow
         DateRange actualRange = _selectedRange;
         bool platformCostsAvailable = _usageRangeSet
             && _usageRange == actualRange
+            && !_usageLoading
             && _usage?.Status == UsageStatus.Success
             && _usage.DailyCosts is not null;
         IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = platformCostsAvailable ? _usage!.DailyCosts : null;
         string rangeLabel = GetRangeTitle(actualRange, samples, platformCostsAvailable);
         SpendingTitle.Text = $"Spending — {rangeLabel}";
-        ModelsTitle.Text = $"Models you used — {rangeLabel}";
+        ModelsTitle.Text = $"Models you used — {GetRequestedRangeLabel(actualRange)}";
 
         RenderSpendingChart(samples, actualRange, platformDailyCosts);
         RenderRecentChanges(samples, actualRange, symbol);
         RenderModels();
+        UpdateLoadingVisuals();
+    }
+
+    private void UpdateLoadingVisuals()
+    {
+        if (MoneyLeftShimmer is not null)
+        {
+            MoneyLeftShimmer.Visibility = _balanceLoading ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (RecentChangesShimmer is not null)
+        {
+            RecentChangesShimmer.Visibility = _balanceLoading ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (SpendingShimmer is not null)
+        {
+            SpendingShimmer.Visibility = _usageLoading ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (ModelsShimmer is not null)
+        {
+            ModelsShimmer.Visibility = _usageLoading ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void OnBalanceBarSizeChanged(object sender, SizeChangedEventArgs e) => UpdateBalanceBarWidth();
@@ -451,7 +487,7 @@ public sealed partial class MainWindow
             _ => "last 7 days",
         };
 
-        if (range.Kind == RangeKind.Custom || platformCostsAvailable || samples.Count == 0)
+        if (range.Kind == RangeKind.Custom || platformCostsAvailable || _usageLoading || samples.Count == 0)
         {
             return requestedLabel;
         }
@@ -473,6 +509,16 @@ public sealed partial class MainWindow
 
         return requestedLabel;
     }
+
+    private static string GetRequestedRangeLabel(DateRange range) => range.Kind switch
+    {
+        RangeKind.Day => "today",
+        RangeKind.Week => "last 7 days",
+        RangeKind.Month => "last 30 days",
+        RangeKind.ThreeMonths => "last 3 months",
+        RangeKind.Custom => FormatCustomRangeLabel(range),
+        _ => "last 7 days",
+    };
 
     private static string FormatCustomRangeLabel(DateRange range)
     {
@@ -643,11 +689,11 @@ public sealed partial class MainWindow
         Brush primary = (Brush)Application.Current.Resources["PrimaryTextBrush"];
         Brush border = (Brush)Application.Current.Resources["CardBorderBrush"];
 
-        if (_usageLoading)
+        if (_usageLoading || !_usageRangeSet || _usageRange != _selectedRange)
         {
             ModelsTablePanel.Visibility = Visibility.Collapsed;
             ModelsStateText.Visibility = Visibility.Visible;
-            ModelsStateText.Text = "Loading model usage...";
+            ModelsStateText.Text = string.Empty;
             ModelsOpenSettingsButton.Visibility = Visibility.Collapsed;
             return;
         }
@@ -664,7 +710,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (usage.Models.Count == 0)
+        List<ModelUsageRow> visibleModels = usage.Models
+            .Where(model => model.Tokens > 0 || model.Requests > 0 || model.Cost > 0)
+            .ToList();
+        if (visibleModels.Count == 0)
         {
             ModelsTablePanel.Visibility = Visibility.Collapsed;
             ModelsStateText.Visibility = Visibility.Visible;
@@ -678,8 +727,9 @@ public sealed partial class MainWindow
         ModelsTablePanel.Visibility = Visibility.Visible;
         ModelsRowsPanel.Children.Clear();
 
-        foreach (ModelUsageRow model in usage.Models)
+        for (int index = 0; index < visibleModels.Count; index++)
         {
+            ModelUsageRow model = visibleModels[index];
             var row = new Grid { Padding = new Thickness(0, 10, 0, 10) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -717,10 +767,11 @@ public sealed partial class MainWindow
             Grid.SetColumn(costText, 2);
             row.Children.Add(costText);
 
+            bool hasFollowingVisibleRow = index < visibleModels.Count - 1;
             ModelsRowsPanel.Children.Add(new Border
             {
                 BorderBrush = border,
-                BorderThickness = new Thickness(0, 0, 0, 1),
+                BorderThickness = new Thickness(0, 0, 0, hasFollowingVisibleRow ? 1 : 0),
                 Child = row,
             });
         }
@@ -773,7 +824,7 @@ public sealed partial class MainWindow
         }
 
         DateTime today = DateTime.Today;
-        _selectedRange = tag switch
+        DateRange range = tag switch
         {
             "Day" => new DateRange(RangeKind.Day, today, today),
             "Week" => new DateRange(RangeKind.Week, today.AddDays(-6), today),
@@ -781,11 +832,7 @@ public sealed partial class MainWindow
             "ThreeMonths" => new DateRange(RangeKind.ThreeMonths, today.AddDays(-89), today),
             _ => _selectedRange,
         };
-
-        UpdateRangeButtonVisuals();
-        RangeFlyout.Hide();
-        UpdateBalancePage();
-        _ = RefreshUsageAsync();
+        ApplySelectedRange(range);
     }
 
     private void OnApplyCustomRangeClicked(object sender, RoutedEventArgs e)
@@ -802,7 +849,15 @@ public sealed partial class MainWindow
             (startDate, endDate) = (endDate, startDate);
         }
 
-        _selectedRange = new DateRange(RangeKind.Custom, startDate, endDate);
+        ApplySelectedRange(new DateRange(RangeKind.Custom, startDate, endDate));
+    }
+
+    private void ApplySelectedRange(DateRange range)
+    {
+        _selectedRange = range;
+        _usage = null;
+        _usageRangeSet = false;
+        _usageLoading = !string.IsNullOrWhiteSpace(SecretProtector.Unprotect(_settings.SessionTokenProtected));
         UpdateRangeButtonVisuals();
         RangeFlyout.Hide();
         UpdateBalancePage();

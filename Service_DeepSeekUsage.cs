@@ -120,7 +120,11 @@ public static class Service_DeepSeekUsage
             return new UsageResult
             {
                 Status = UsageStatus.Success,
-                Models = models.Values.OrderByDescending(model => model.Cost).ThenByDescending(model => model.Tokens).ToList(),
+                Models = models.Values
+                    .Where(model => model.Tokens > 0 || model.Requests > 0 || model.Cost > 0)
+                    .OrderByDescending(model => model.Cost)
+                    .ThenByDescending(model => model.Tokens)
+                    .ToList(),
                 TotalRequests = totalRequests,
                 CachedPercent = cachedPercent,
                 DailyCosts = dailyCosts,
