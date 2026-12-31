@@ -23,6 +23,12 @@
                     <SolidColorBrush x:Key="NavPressedBrush" Color="#FFE2E5E8" />
                     <SolidColorBrush x:Key="NavSelectedHoverBrush" Color="#FFD8EFEB" />
                     <SolidColorBrush x:Key="NavSelectedPressedBrush" Color="#FFC9E8E2" />
+                    <SolidColorBrush x:Key="TitleBarBrush" Color="#FF0F2B45" />
+                    <SolidColorBrush x:Key="TitleBarSubtitleBrush" Color="#FFB8C7D9" />
+                    <SolidColorBrush x:Key="SearchPillBrush" Color="#FFF7F9FB" />
+                    <SolidColorBrush x:Key="SearchPillTextBrush" Color="#FF1F2937" />
+                    <SolidColorBrush x:Key="SearchPillPlaceholderBrush" Color="#FF6B7280" />
+                    <SolidColorBrush x:Key="SearchShortcutBrush" Color="#FFE5E7EB" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF0F7B6C" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF0B6256" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF0B6256" />
@@ -47,6 +53,12 @@
                     <SolidColorBrush x:Key="NavPressedBrush" Color="#FF2F2F2F" />
                     <SolidColorBrush x:Key="NavSelectedHoverBrush" Color="#FF17453F" />
                     <SolidColorBrush x:Key="NavSelectedPressedBrush" Color="#FF1B524B" />
+                    <SolidColorBrush x:Key="TitleBarBrush" Color="#FF0F2B45" />
+                    <SolidColorBrush x:Key="TitleBarSubtitleBrush" Color="#FFB8C7D9" />
+                    <SolidColorBrush x:Key="SearchPillBrush" Color="#FFF7F9FB" />
+                    <SolidColorBrush x:Key="SearchPillTextBrush" Color="#FF1F2937" />
+                    <SolidColorBrush x:Key="SearchPillPlaceholderBrush" Color="#FF6B7280" />
+                    <SolidColorBrush x:Key="SearchShortcutBrush" Color="#FFE5E7EB" />
                     <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF2BB3A0" />
                     <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF239383" />
                     <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF1D7B6E" />

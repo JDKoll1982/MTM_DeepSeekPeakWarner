@@ -116,16 +116,75 @@
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Style>
+            <Style x:Key="SearchResultItemStyle" TargetType="ListViewItem">
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Height" Value="48" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
         </Grid.Resources>
 
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="196" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnSearchAcceleratorInvoked" />
+        </Grid.KeyboardAccelerators>
+
+        <!-- Custom title bar -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Background="{ThemeResource TitleBarBrush}">
+            <TitleBar x:Name="AppTitleBar" Background="Transparent" Foreground="White" IsBackButtonVisible="False" IsPaneToggleButtonVisible="False" AutoRefreshDragRegions="True">
+                <TitleBar.LeftHeader>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="32" Height="32" CornerRadius="16" BorderBrush="#FFE0A93B" BorderThickness="2" Background="#FF10263A" Padding="3">
+                            <Image Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="DeepSeek Peak Warner" FontSize="15" FontWeight="Bold" Foreground="White" />
+                            <TextBlock x:Name="TitleBarSubtitleText" Text="Cheap pricing now" FontSize="11" Foreground="{ThemeResource TitleBarSubtitleBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </TitleBar.LeftHeader>
+                <TitleBar.Content>
+                    <Border x:Name="SearchPill" Width="360" Height="36" CornerRadius="18" Background="{ThemeResource SearchPillBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="12,0,8,0">
+                        <Grid ColumnSpacing="8" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE721;" FontSize="14" Foreground="{ThemeResource SearchPillPlaceholderBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBox x:Name="SearchBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0" VerticalAlignment="Center" VerticalContentAlignment="Center" TextAlignment="Left" PlaceholderText="Search settings, pages, actions..." FontSize="13" Foreground="{ThemeResource SearchPillTextBrush}" PlaceholderForeground="{ThemeResource SearchPillPlaceholderBrush}" TextChanged="OnSearchTextChanged" GotFocus="OnSearchGotFocus" LostFocus="OnSearchLostFocus" KeyDown="OnSearchKeyDown" AutomationProperties.Name="Universal search" />
+                            <Border Grid.Column="2" Background="{ThemeResource SearchShortcutBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                <TextBlock Text="Ctrl K" FontSize="10" Foreground="{ThemeResource SearchPillPlaceholderBrush}" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </TitleBar.Content>
+                <TitleBar.RightHeader>
+                    <Border x:Name="TitleBarPill" Background="{ThemeResource TealSoftBrush}" CornerRadius="14" Padding="12,5" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse x:Name="TitleBarDot" Width="8" Height="8" Fill="{ThemeResource TealBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TitleBarStatusText" Text="CHEAP" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource TealBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </TitleBar.RightHeader>
+            </TitleBar>
+            <Border Height="2" VerticalAlignment="Bottom" Background="{ThemeResource TealBrush}" IsHitTestVisible="False" />
+        </Grid>
 
         <!-- Tray icon: visible even while the window is hidden -->
         <tb:TaskbarIcon
             x:Name="TrayIcon"
+            Grid.RowSpan="2"
             Grid.ColumnSpan="2"
             IconSource="ms-appx:///Assets/TrayIconOffPeak.ico"
             ToolTipText="DeepSeek Peak Warner"
@@ -142,7 +201,7 @@
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
-        <Border Grid.Column="0" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,1,0">
+        <Border Grid.Row="1" Grid.Column="0" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="0,0,1,0">
             <Grid Padding="12,18,12,16" RowSpacing="4">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -197,7 +256,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1">
+        <Grid Grid.Row="1" Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -866,14 +925,44 @@
             </Border>
         </Grid>
 
+        <Border x:Name="SearchResultsBorder" Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="2" MaxHeight="420" HorizontalAlignment="Left" VerticalAlignment="Top" Background="{ThemeResource CardBackgroundBrush}" BorderBrush="{ThemeResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="4" Visibility="Collapsed" Canvas.ZIndex="100" Translation="0,0,16">
+            <Border.Shadow>
+                <ThemeShadow />
+            </Border.Shadow>
+            <ListView x:Name="SearchResultsList" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="OnSearchResultItemClick" MaxHeight="410" Padding="0" ItemContainerStyle="{StaticResource SearchResultItemStyle}">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:SearchResult">
+                        <Grid Height="48" Padding="12,0" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="32" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="28" Height="28" CornerRadius="6" Background="{ThemeResource TealSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="13" Foreground="{ThemeResource TealBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="0">
+                                <TextBlock Text="{x:Bind Title}" FontSize="13" Foreground="{ThemeResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind Category}" FontSize="11" Foreground="{ThemeResource SecondaryTextBrush}" Margin="0,-1,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Border>
+
         <ContentDialog
             x:Name="CloseChoiceDialog"
+            Grid.RowSpan="2"
             Grid.ColumnSpan="2"
+            PreviewKeyDown="OnCloseChoiceKeyDown"
             Padding="0"
             CornerRadius="12"
             BorderBrush="{ThemeResource CardBorderBrush}"
             BorderThickness="1"
             Background="{ThemeResource CardBackgroundBrush}">
+            <ContentDialog.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Escape" Invoked="OnCloseChoiceEscapeInvoked" />
+            </ContentDialog.KeyboardAccelerators>
             <Grid Width="480">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="6" />
@@ -916,6 +1005,7 @@
 
         <ContentDialog
             x:Name="AboutDialog"
+            Grid.RowSpan="2"
             Grid.ColumnSpan="2"
             CloseButtonText="Close"
             DefaultButton="Close"

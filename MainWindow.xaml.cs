@@ -54,6 +54,8 @@ public sealed partial class MainWindow : Window
         ShowWindowCommand = new RelayCommand(ShowWindow);
         InitializeComponent();
         HookNavButtons();
+        InitializeSearch();
+        ConfigureTitleBar();
 
         _peakTrayIcon = new BitmapImage(new Uri("ms-appx:///Assets/TrayIconPeak.ico"));
         _offPeakTrayIcon = new BitmapImage(new Uri("ms-appx:///Assets/TrayIconOffPeak.ico"));
@@ -93,6 +95,64 @@ public sealed partial class MainWindow : Window
     {
         Activate();
         AppWindow.Hide();
+    }
+
+    private void ConfigureTitleBar()
+    {
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            AppWindow.TitleBar.IconShowOptions = IconShowOptions.HideIconAndSystemMenu;
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
+        }
+    }
+
+    private void UpdateTitleBarStatus(bool isPeak)
+    {
+        if (TitleBarSubtitleText is null)
+        {
+            return;
+        }
+
+        string subtitle = isPeak ? "Expensive pricing now" : "Cheap pricing now";
+        if (_balance is not null)
+        {
+            subtitle += $" · {FormatMoney(_balance.Total, _balance.Symbol)} left";
+        }
+
+        TitleBarSubtitleText.Text = subtitle;
+
+        if (isPeak)
+        {
+            TitleBarPill.Background = (Brush)Application.Current.Resources["RedSoftBrush"];
+            TitleBarDot.Fill = (Brush)Application.Current.Resources["RedBrush"];
+            TitleBarStatusText.Foreground = (Brush)Application.Current.Resources["RedBrush"];
+            TitleBarStatusText.Text = "EXPENSIVE";
+        }
+        else
+        {
+            TitleBarPill.Background = (Brush)Application.Current.Resources["TealSoftBrush"];
+            TitleBarDot.Fill = (Brush)Application.Current.Resources["TealBrush"];
+            TitleBarStatusText.Foreground = (Brush)Application.Current.Resources["TealBrush"];
+            TitleBarStatusText.Text = "CHEAP";
+        }
+    }
+
+    private void OnCloseChoiceKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape)
+        {
+            CloseChoiceDialog.Hide();
+            e.Handled = true;
+        }
+    }
+
+    private void OnCloseChoiceEscapeInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        CloseChoiceDialog.Hide();
+        args.Handled = true;
     }
 
     private void ShowWindow()
@@ -299,6 +359,7 @@ public sealed partial class MainWindow : Window
 
         ExpensiveTodayValue.Text = hoursToday == 1 ? "1 hour total" : $"{hoursToday} hours total";
         NowLegendText.Text = $"Now {now:h:mm tt}";
+        UpdateTitleBarStatus(isPeak);
     }
 
     private void UpdateTimeline()
