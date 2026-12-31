@@ -134,36 +134,39 @@ public sealed partial class MainWindow : Window
         _closeDialogOpen = true;
         RememberCloseChoiceCheckBox.IsChecked = false;
         CloseChoiceDialog.XamlRoot = RootGrid.XamlRoot;
-        ContentDialogResult result;
         try
         {
-            result = await CloseChoiceDialog.ShowAsync();
+            await CloseChoiceDialog.ShowAsync();
         }
         finally
         {
             _closeDialogOpen = false;
         }
-
-        bool remember = RememberCloseChoiceCheckBox.IsChecked == true;
-        if (result == ContentDialogResult.Primary)
-        {
-            if (remember)
-            {
-                SaveCloseBehavior(AppSettings.CloseBehaviorKeepInTray);
-            }
-
-            AppWindow.Hide();
-        }
-        else if (result == ContentDialogResult.Secondary)
-        {
-            if (remember)
-            {
-                SaveCloseBehavior(AppSettings.CloseBehaviorCloseEntirely);
-            }
-
-            ExitApplication();
-        }
     }
+
+    private void OnKeepInTrayClicked(object sender, RoutedEventArgs e)
+    {
+        if (RememberCloseChoiceCheckBox.IsChecked == true)
+        {
+            SaveCloseBehavior(AppSettings.CloseBehaviorKeepInTray);
+        }
+
+        CloseChoiceDialog.Hide();
+        AppWindow.Hide();
+    }
+
+    private void OnCloseEntirelyClicked(object sender, RoutedEventArgs e)
+    {
+        if (RememberCloseChoiceCheckBox.IsChecked == true)
+        {
+            SaveCloseBehavior(AppSettings.CloseBehaviorCloseEntirely);
+        }
+
+        CloseChoiceDialog.Hide();
+        ExitApplication();
+    }
+
+    private void OnCancelCloseChoiceClicked(object sender, RoutedEventArgs e) => CloseChoiceDialog.Hide();
 
     private void SaveCloseBehavior(string behavior)
     {

@@ -95,6 +95,27 @@
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
+            <Style x:Key="CloseOptionButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="14,12" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="MinHeight" Value="82" />
+            </Style>
+            <Style x:Key="CloseCancelButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="10,4" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
         </Grid.Resources>
 
         <Grid.ColumnDefinitions>
@@ -848,17 +869,49 @@
         <ContentDialog
             x:Name="CloseChoiceDialog"
             Grid.ColumnSpan="2"
-            Title="Keep running in tray?"
-            PrimaryButtonText="Keep in tray"
-            SecondaryButtonText="Close entirely"
-            CloseButtonText="Cancel"
-            DefaultButton="Primary"
+            Padding="0"
+            CornerRadius="12"
+            BorderBrush="{ThemeResource CardBorderBrush}"
+            BorderThickness="1"
             Background="{ThemeResource CardBackgroundBrush}">
-            <StackPanel Width="400" Spacing="10">
-                <TextBlock Text="Keep DeepSeek Peak Warner running in the tray so it can keep watching for peak pricing?" TextWrapping="Wrap" FontSize="13" Foreground="{ThemeResource PrimaryTextBrush}" />
-                <CheckBox x:Name="RememberCloseChoiceCheckBox" Content="Remember my choice" />
-                <TextBlock Text="You can change this later in Settings." FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
-            </StackPanel>
+            <Grid Width="480">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="6" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Background="{ThemeResource TealBrush}" CornerRadius="12,12,0,0" />
+                <StackPanel Grid.Row="1" Padding="26,18,26,20" Spacing="14">
+                    <Image Width="56" Height="56" Source="ms-appx:///Assets/AppIcon.png" Stretch="UniformToFill" HorizontalAlignment="Center" />
+                    <TextBlock Text="Keep running in the tray?" FontSize="20" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="DeepSeek Peak Warner can keep warning you about expensive pricing, quietly from the tray." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="12" Margin="0,4,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button AutomationProperties.Name="Keep in tray" Style="{StaticResource CloseOptionButtonStyle}" Background="{ThemeResource TealSoftBrush}" BorderBrush="{ThemeResource TealBrush}" BorderThickness="2" Click="OnKeepInTrayClicked">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Keep in tray" FontSize="15" FontWeight="Bold" Foreground="{ThemeResource TealBrush}" />
+                                <TextBlock Text="Warnings stay on. Window hides." FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <Button AutomationProperties.Name="Close entirely" Grid.Column="1" Style="{StaticResource CloseOptionButtonStyle}" Click="OnCloseEntirelyClicked">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Close entirely" FontSize="15" FontWeight="Bold" Foreground="{ThemeResource RedBrush}" />
+                                <TextBlock Text="App exits. No more warnings." FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="RememberCloseChoiceCheckBox" Content="Remember my choice" FontSize="13" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Cancel" Style="{StaticResource CloseCancelButtonStyle}" Click="OnCancelCloseChoiceClicked" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
         </ContentDialog>
 
         <ContentDialog
