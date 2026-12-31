@@ -23,6 +23,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="installer\**" />
+    <None Remove="installer\**" />
+    <Content Remove="installer\**" />
+    <EmbeddedResource Remove="installer\**" />
+    <Page Remove="installer\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="Assets\*.png" />
     <Content Include="Assets\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
