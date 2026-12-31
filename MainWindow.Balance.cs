@@ -397,18 +397,17 @@ public sealed partial class MainWindow
 
         List<BalanceSample> samples = HistoryStore.LoadSamples();
         DateRange actualRange = _selectedRange;
-        bool platformCostsAvailable = _usageRangeSet
-            && _usageRange == actualRange
-            && !_usageLoading
+        bool usageMatchesRange = _usageRangeSet && _usageRange == actualRange && !_usageLoading;
+        bool platformCostsAvailable = usageMatchesRange
             && _usage?.Status == UsageStatus.Success
             && _usage.DailyCosts is not null;
         IReadOnlyDictionary<DateTime, decimal>? platformDailyCosts = platformCostsAvailable ? _usage!.DailyCosts : null;
-        string rangeLabel = GetRangeTitle(actualRange, samples, platformCostsAvailable);
+        string rangeLabel = GetRequestedRangeLabel(actualRange);
         SpendingTitle.Text = $"Spending — {rangeLabel}";
-        ModelsTitle.Text = $"Models you used — {GetRequestedRangeLabel(actualRange)}";
+        ModelsTitle.Text = $"Models you used — {rangeLabel}";
 
         RenderSpendingChart(samples, actualRange, platformDailyCosts);
-        RenderRecentChanges(samples, actualRange, symbol);
+        RenderRecentChanges(samples, actualRange, symbol, usageMatchesRange ? _usage : null, platformCostsAvailable);
         RenderModels();
         UpdateLoadingVisuals();
     }
@@ -422,7 +421,7 @@ public sealed partial class MainWindow
 
         if (RecentChangesShimmer is not null)
         {
-            RecentChangesShimmer.Visibility = _balanceLoading ? Visibility.Visible : Visibility.Collapsed;
+            RecentChangesShimmer.Visibility = _balanceLoading || _usageLoading ? Visibility.Visible : Visibility.Collapsed;
         }
 
         if (SpendingShimmer is not null)
@@ -468,46 +467,6 @@ public sealed partial class MainWindow
         }
 
         return $"{(int)span.TotalDays} d ago";
-    }
-
-    private string GetRangeTitle(DateRange range, List<BalanceSample> samples, bool platformCostsAvailable = false)
-    {
-        if (range.Kind == RangeKind.Day)
-        {
-            return "today";
-        }
-
-        string requestedLabel = range.Kind switch
-        {
-            RangeKind.Day => "today",
-            RangeKind.Week => "last 7 days",
-            RangeKind.Month => "last 30 days",
-            RangeKind.ThreeMonths => "last 3 months",
-            RangeKind.Custom => FormatCustomRangeLabel(range),
-            _ => "last 7 days",
-        };
-
-        if (range.Kind == RangeKind.Custom || platformCostsAvailable || _usageLoading || samples.Count == 0)
-        {
-            return requestedLabel;
-        }
-
-        int requestedDays = range.DayCount;
-        DateTime earliest = samples.Min(sample => sample.Timestamp.ToLocalTime().Date);
-        DateTime startDate = earliest > range.StartLocalDate.Date ? earliest : range.StartLocalDate.Date;
-        int actualDays = Math.Max(1, (range.EndLocalDate.Date - startDate).Days + 1);
-
-        if (actualDays < requestedDays)
-        {
-            if (actualDays <= 1)
-            {
-                return "today";
-            }
-
-            return $"last {actualDays} days";
-        }
-
-        return requestedLabel;
     }
 
     private static string GetRequestedRangeLabel(DateRange range) => range.Kind switch
@@ -618,17 +577,99 @@ public sealed partial class MainWindow
         SpendingChartHost.Children.Add(chartGrid);
     }
 
-    private void RenderRecentChanges(List<BalanceSample> samples, DateRange range, string symbol)
+    private void RenderRecentChanges(List<BalanceSample> samples, DateRange range, string symbol, UsageResult? usage, bool platformCostsAvailable)
     {
         RecentChangesPanel.Children.Clear();
-        List<BalanceChange> changes = HistoryStore.GetRecentChanges(samples, range, 6);
-        RecentChangesEmptyText.Visibility = changes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
         Brush secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
         Brush primary = (Brush)Application.Current.Resources["PrimaryTextBrush"];
         Brush red = (Brush)Application.Current.Resources["RedBrush"];
         Brush teal = (Brush)Application.Current.Resources["TealBrush"];
         Brush border = (Brush)Application.Current.Resources["CardBorderBrush"];
+
+        if (platformCostsAvailable && usage is not null)
+        {
+            List<DailyModelCost> entries = usage.DailyModelCosts
+                .Where(entry => entry.Cost > 0m && entry.Date.Date >= range.StartLocalDate.Date && entry.Date.Date <= range.EndLocalDate.Date)
+                .OrderByDescending(entry => entry.Date)
+                .ThenByDescending(entry => entry.Cost)
+                .ToList();
+            RecentChangesEmptyText.Text = "No spending recorded in this range.";
+            RecentChangesEmptyText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            foreach (IGrouping<DateTime, DailyModelCost> day in entries.GroupBy(entry => entry.Date.Date))
+            {
+                decimal dayTotal = day.Sum(entry => entry.Cost);
+                var header = new Grid { Padding = new Thickness(0, 10, 0, 6) };
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                header.Children.Add(new TextBlock
+                {
+                    Text = FormatRecentDayLabel(day.Key),
+                    FontSize = 13,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = primary,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                var dayTotalText = new TextBlock
+                {
+                    Text = FormatMoneySigned(-dayTotal, symbol),
+                    FontSize = 13,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = red,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                Grid.SetColumn(dayTotalText, 1);
+                header.Children.Add(dayTotalText);
+                RecentChangesPanel.Children.Add(header);
+
+                List<DailyModelCost> dayModels = day.ToList();
+                for (int index = 0; index < dayModels.Count; index++)
+                {
+                    DailyModelCost item = dayModels[index];
+                    var row = new Grid { Padding = new Thickness(12, 5, 0, 5) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = item.Model,
+                        FontSize = 12,
+                        Foreground = secondary,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                    var costText = new TextBlock
+                    {
+                        Text = FormatMoneySigned(-item.Cost, symbol),
+                        FontSize = 12,
+                        Foreground = red,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    };
+                    Grid.SetColumn(costText, 1);
+                    row.Children.Add(costText);
+                    bool isLastModel = index == dayModels.Count - 1;
+                    RecentChangesPanel.Children.Add(new Border
+                    {
+                        BorderBrush = border,
+                        BorderThickness = new Thickness(0, 0, 0, isLastModel ? 0 : 1),
+                        Child = row,
+                    });
+                }
+            }
+
+            return;
+        }
+
+        if (usage?.Status == UsageStatus.Error)
+        {
+            RecentChangesEmptyText.Text = "Couldn't load spending changes — try Refresh to retry.";
+            RecentChangesEmptyText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        RecentChangesEmptyText.Text = "No balance changes recorded yet.";
+        List<BalanceChange> changes = HistoryStore.GetRecentChanges(samples, range, 6);
+        RecentChangesEmptyText.Visibility = changes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (BalanceChange change in changes)
         {
@@ -678,6 +719,24 @@ public sealed partial class MainWindow
         }
     }
 
+    private static string FormatRecentDayLabel(DateTime date)
+    {
+        DateTime today = DateTime.Today;
+        if (date.Date == today)
+        {
+            return "Today";
+        }
+
+        if (date.Date == today.AddDays(-1))
+        {
+            return "Yesterday";
+        }
+
+        return date.Year == today.Year
+            ? date.ToString("ddd, MMM d", CultureInfo.InvariantCulture)
+            : date.ToString("ddd, MMM d, yyyy", CultureInfo.InvariantCulture);
+    }
+
     private void RenderModels()
     {
         if (ModelsStateText is null)
@@ -695,6 +754,7 @@ public sealed partial class MainWindow
             ModelsStateText.Visibility = Visibility.Visible;
             ModelsStateText.Text = string.Empty;
             ModelsOpenSettingsButton.Visibility = Visibility.Collapsed;
+            ModelsRetryButton.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -704,7 +764,10 @@ public sealed partial class MainWindow
             ModelsTablePanel.Visibility = Visibility.Collapsed;
             ModelsStateText.Visibility = Visibility.Visible;
             ModelsStateText.Text = usage?.Message ?? "No session token yet. Add one in Settings to see your models.";
-            ModelsOpenSettingsButton.Visibility = usage?.Status is UsageStatus.NoToken or UsageStatus.TokenExpired or UsageStatus.Error
+            ModelsOpenSettingsButton.Visibility = usage?.Status is UsageStatus.NoToken or UsageStatus.TokenExpired
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            ModelsRetryButton.Visibility = usage?.Status == UsageStatus.Error
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             return;
@@ -719,11 +782,13 @@ public sealed partial class MainWindow
             ModelsStateText.Visibility = Visibility.Visible;
             ModelsStateText.Text = "No model usage in this range.";
             ModelsOpenSettingsButton.Visibility = Visibility.Collapsed;
+            ModelsRetryButton.Visibility = Visibility.Collapsed;
             return;
         }
 
         ModelsStateText.Visibility = Visibility.Collapsed;
         ModelsOpenSettingsButton.Visibility = Visibility.Collapsed;
+        ModelsRetryButton.Visibility = Visibility.Collapsed;
         ModelsTablePanel.Visibility = Visibility.Visible;
         ModelsRowsPanel.Children.Clear();
 
@@ -785,6 +850,8 @@ public sealed partial class MainWindow
             ModelsSummaryText.Text = "Requests and cache stats are not available from the website.";
         }
     }
+
+    private void OnModelsRetryClicked(object sender, RoutedEventArgs e) => _ = RefreshAllAsync();
 
     private void UpdateRangeButtonVisuals()
     {

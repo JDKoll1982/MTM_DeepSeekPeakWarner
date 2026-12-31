@@ -583,11 +583,18 @@
 
                             <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource CardStyle}">
                                 <Grid>
-                                    <StackPanel Spacing="10">
+                                    <Grid RowSpacing="6">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
                                         <TextBlock Text="Recent changes" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
-                                        <TextBlock x:Name="RecentChangesEmptyText" Text="No balance changes recorded yet." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" />
-                                        <StackPanel x:Name="RecentChangesPanel" Spacing="0" />
-                                    </StackPanel>
+                                        <TextBlock x:Name="RecentChangesEmptyText" Grid.Row="1" Text="No balance changes recorded yet." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                        <ScrollViewer x:Name="RecentChangesScroll" Grid.Row="2" MaxHeight="330" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalScrollMode="Auto">
+                                            <StackPanel x:Name="RecentChangesPanel" Spacing="0" />
+                                        </ScrollViewer>
+                                    </Grid>
 
                                     <Grid x:Name="RecentChangesShimmer" Background="{ThemeResource CardBackgroundBrush}" Visibility="Collapsed" RowSpacing="14" Padding="0,2,0,2">
                                         <Grid.RowDefinitions>
@@ -696,7 +703,10 @@
                                     <StackPanel Spacing="10">
                                         <TextBlock x:Name="ModelsTitle" Text="Models you used — last 7 days" FontSize="17" FontWeight="Bold" Foreground="{ThemeResource PrimaryTextBrush}" />
                                         <TextBlock x:Name="ModelsStateText" Text="No session token yet. Add one in Settings to see your models." FontSize="13" Foreground="{ThemeResource SecondaryTextBrush}" TextWrapping="Wrap" />
-                                        <Button x:Name="ModelsOpenSettingsButton" Content="Open Settings" Style="{StaticResource FooterButtonStyle}" HorizontalAlignment="Left" Click="OnNavSettingsClicked" Visibility="Collapsed" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="ModelsRetryButton" Content="Retry" Style="{StaticResource PrimaryButtonStyle}" Padding="16,7" HorizontalAlignment="Left" Click="OnModelsRetryClicked" Visibility="Collapsed" />
+                                            <Button x:Name="ModelsOpenSettingsButton" Content="Open Settings" Style="{StaticResource FooterButtonStyle}" HorizontalAlignment="Left" Click="OnNavSettingsClicked" Visibility="Collapsed" />
+                                        </StackPanel>
                                         <StackPanel x:Name="ModelsTablePanel" Spacing="0" Visibility="Collapsed">
                                             <Grid ColumnSpacing="8" Padding="0,0,0,8">
                                                 <Grid.ColumnDefinitions>
